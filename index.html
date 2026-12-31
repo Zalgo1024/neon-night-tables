@@ -4669,7 +4669,7 @@ html.phone-room #roomView .room-switch,html.phone-room #roomView #backBtn,html.p
 html.phone-room #roomView select.room-switch{max-width:19vw;max-width:min(142px,calc(var(--wide)*.17))}
 html.phone-room #roomView #frameWrap{display:block;position:relative;overflow:auto;overscroll-behavior:contain;background:#070919}
 html.phone-room #gameFrame{position:absolute;inset:0 auto auto 0;transform-origin:0 0;max-width:none}
-html.phone-room #roomView:not(.zoomed) #frameWrap{overflow:hidden}
+html.phone-room #roomView:not(.zoomed) #frameWrap{overflow:auto}
 html.phone-room #roomView .mobile-action{display:inline-flex}
 html.phone-room #roomView .mobile-action[hidden]{display:none}
 html.phone-room #roomView.compact #roomWalletPill{display:none}
@@ -4689,7 +4689,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  full.hidden=!document.fullscreenEnabled;
  function fit(){
    const w=innerWidth,h=innerHeight,long=Math.max(w,h),short=Math.min(w,h),phone=short<600||w<920;
-   root.classList.toggle('phone-room',phone);root.classList.toggle('upright',w<h);
+   root.classList.toggle('phone-room',phone);root.classList.toggle('upright',w<h);const __f=document.getElementById('gameFrame');if(__f&&__f.contentDocument&&__f.contentDocument.documentElement)__f.contentDocument.documentElement.classList.toggle('touch-phone',phone);
    room.classList.toggle('compact',long<700);
    root.style.setProperty('--wide',long+'px');root.style.setProperty('--short',short+'px');
    full.textContent=document.fullscreenElement?'退出':'全屏';
@@ -4700,10 +4700,10 @@ document.addEventListener('DOMContentLoaded',()=>{
    // Reserve vertical room for the top bar, betting area and action buttons.
    const game=frame.dataset.game;
    const minHeight=({doudizhu:610,mahjong:680,holdem:630,tractor:610,bigtwo:610,blackjack:600,niuniu:600,sangong:600,zhajinhua:600,dahuashu:610,dice:560,roulette:560,fruit:550})[game]||520;
-   const scale=Math.min(fw/1040,fh/minHeight),factor=room.classList.contains('zoomed')?1.45:1;
+   const scale=Math.min(fw/1040,fh/minHeight),__tf=({doudizhu:1.28,mahjong:1.42,holdem:1.38,tractor:1.28,bigtwo:1.28,blackjack:1.24,niuniu:1.24,sangong:1.24,zhajinhua:1.24,dahuashu:1.28,dice:1.22,roulette:1.22,fruit:1.2})[game]||1.22,factor=room.classList.contains('zoomed')?Math.min(__tf*1.35,1.85):__tf;
    const width=Math.round(fw/scale),height=Math.round(fh/scale);
    frame.style.cssText='width:'+width+'px;height:'+height+'px;transform:scale('+(scale*factor)+')';
-   wrap.scrollTo(fw*(factor-1)/2,fh*(factor-1)/2)
+   wrap.scrollTo(Math.max(0,Math.round(fw*(factor-1)/2)),Math.max(0,wrap.scrollHeight-fh))
  }
  new ResizeObserver(fit).observe(wrap);
  new MutationObserver(()=>{room.classList.remove('zoomed');zoom.textContent='放大';fit()}).observe(wrap,{childList:true});
@@ -5629,6 +5629,7 @@ function initBankDialog(){
   };
   paint();
 }
+const __touchCss = "html.touch-phone button,html.touch-phone [role=button]{touch-action:manipulation}\nhtml.touch-phone button{min-height:34px!important;font-size:13.5px!important;padding-left:8px!important;padding-right:8px!important}\nhtml.touch-phone button.btn-ghost{min-height:36px!important;font-size:14.5px!important;padding-left:9px!important;padding-right:9px!important}\nhtml.touch-phone button.btn,html.touch-phone button.spin-btn,html.touch-phone button.deal,\nhtml.touch-phone button.roll,html.touch-phone button.go,html.touch-phone button.primary,\nhtml.touch-phone button.pass,html.touch-phone button.side-btn{min-height:46px!important;font-size:17px!important;padding-left:13px!important;padding-right:13px!important}\nhtml.touch-phone button.chip,html.touch-phone button.bet-btn,html.touch-phone button.size-btn,\nhtml.touch-phone button.mode-btn{min-height:42px!important;font-size:15px!important}\nhtml.touch-phone button.chip{min-width:42px!important;width:42px!important;height:42px!important;padding:0!important}\nhtml.touch-phone button.bet-btn{min-width:42px!important}\nhtml.touch-phone button.size-btn{min-width:36px!important}\nhtml.touch-phone .chat-btn{min-height:34px!important;font-size:13px!important}\nhtml.touch-phone .cheat-act{min-height:40px!important;font-size:14px!important}\nhtml.touch-phone #cheatClose{min-height:28px!important;min-width:28px!important}\nhtml.touch-phone button.cheat-tab{min-width:34px!important}";
 function buildGameDoc(id) {
   const g = GAMES[id];
   const key = g.mode === 'fish' ? 'dice.html#fish' : g.file;
@@ -5640,9 +5641,9 @@ function buildGameDoc(id) {
   const themeId=(window.GRCatalog&&window.GRCatalog.byId&&window.GRCatalog.byId[curTheme])?curTheme:'neon';
   const calm=document.documentElement.classList.contains('calm')?'calm':'';
   const doc=decodeSrc(SOURCES[key])
-    .replace('<html ', '<html class="'+calm+'" data-game="'+id+'" data-theme="'+themeId+'" ')
+    .replace('<html ', '<html class="'+calm+(document.documentElement.classList.contains('phone-room')?' touch-phone':'')+'" data-game="'+id+'" data-theme="'+themeId+'" ')
     .replace('<head>', ()=>'<head><script>'+themeRuntime+'<\/script><script>'+dialogueRuntime+'<\/script>')
-    .replace('</head>',()=>'<style>'+css+'</style><style id="grGameTheme">'+themeCss+'</style></head>');
+    .replace('</head>',()=>'<style>'+css+'</style><style>'+__touchCss+'</style><style id="grGameTheme">'+themeCss+'</style></head>');
   return id === 'race' ? doc : doc.replace('</body>',()=>'<script>('+installArcade.toString()+')();<\/script></body>');
 }
 

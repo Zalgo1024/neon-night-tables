@@ -4669,7 +4669,7 @@ html.phone-room #roomView .room-switch,html.phone-room #roomView #backBtn,html.p
 html.phone-room #roomView select.room-switch{max-width:19vw;max-width:min(142px,calc(var(--wide)*.17))}
 html.phone-room #roomView #frameWrap{display:block;position:relative;overflow:auto;overscroll-behavior:contain;background:#070919}
 html.phone-room #gameFrame{position:absolute;inset:0 auto auto 0;transform-origin:0 0;max-width:none}
-html.phone-room #roomView:not(.zoomed) #frameWrap{overflow:auto}
+html.phone-room #roomView:not(.zoomed) #frameWrap{overflow:hidden}
 html.phone-room #roomView .mobile-action{display:inline-flex}
 html.phone-room #roomView .mobile-action[hidden]{display:none}
 html.phone-room #roomView.compact #roomWalletPill{display:none}
@@ -4687,6 +4687,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const zoom=action('放大',()=>{zoom.textContent=room.classList.toggle('zoomed')?'还原':'放大';fit()});
  const full=action('全屏',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen()}catch{full.hidden=true}});
  full.hidden=!document.fullscreenEnabled;
+ const more=action('⋯',()=>{room.classList.toggle('bar-more');fit()});more.classList.add('bar-more-btn');more.setAttribute('aria-label','更多设置');
  function fit(){
    const w=innerWidth,h=innerHeight,long=Math.max(w,h),short=Math.min(w,h),phone=short<600||w<920;
    root.classList.toggle('phone-room',phone);root.classList.toggle('upright',w<h);const __f=document.getElementById('gameFrame');if(__f&&__f.contentDocument&&__f.contentDocument.documentElement)__f.contentDocument.documentElement.classList.toggle('touch-phone',phone);
@@ -4699,11 +4700,11 @@ document.addEventListener('DOMContentLoaded',()=>{
    if(!fw||!fh)return;
    // Reserve vertical room for the top bar, betting area and action buttons.
    const game=frame.dataset.game;
-   const minHeight=({doudizhu:610,mahjong:680,holdem:630,tractor:610,bigtwo:610,blackjack:600,niuniu:600,sangong:600,zhajinhua:600,dahuashu:610,dice:560,roulette:560,fruit:550})[game]||520;
-   const scale=Math.min(fw/1040,fh/minHeight),__tf=({doudizhu:1.28,mahjong:1.42,holdem:1.38,tractor:1.28,bigtwo:1.28,blackjack:1.24,niuniu:1.24,sangong:1.24,zhajinhua:1.24,dahuashu:1.28,dice:1.22,roulette:1.22,fruit:1.2})[game]||1.22,factor=room.classList.contains('zoomed')?Math.min(__tf*1.35,1.85):__tf;
+   const minHeight=({doudizhu:420,mahjong:420,holdem:420,tractor:420,bigtwo:420,blackjack:420,niuniu:420,sangong:420,zhajinhua:420,dahuashu:420,dice:420,roulette:420,fruit:420,slots:500,race:420})[game]||420;
+   const scale=Math.min(fw/1040,fh/minHeight),factor=room.classList.contains('zoomed')?1.45:1;
    const width=Math.round(fw/scale),height=Math.round(fh/scale);
    frame.style.cssText='width:'+width+'px;height:'+height+'px;transform:scale('+(scale*factor)+')';
-   wrap.scrollTo(Math.max(0,Math.round(fw*(factor-1)/2)),Math.max(0,wrap.scrollHeight-fh))
+   wrap.scrollTo(Math.round(fw*(factor-1)/2),Math.round(fh*(factor-1)/2))
  }
  new ResizeObserver(fit).observe(wrap);
  new MutationObserver(()=>{room.classList.remove('zoomed');zoom.textContent='放大';fit()}).observe(wrap,{childList:true});
@@ -4757,7 +4758,13 @@ document.addEventListener('DOMContentLoaded',()=>{
 #bankDialog summary{cursor:pointer;font-size:13px}
 #bankDialog .bank-foot{margin:0}
 @media(max-width:480px),(max-height:740px){#bankDialog .bank-card{padding:12px}#bankDialog .bank-head{font-size:18px;margin-bottom:8px}#bankDialog .bank-field{margin:8px 0 4px}.loan-slip{padding:10px 14px}}
-@media(prefers-reduced-motion:reduce){#loanStamp,#loanInk{animation:none}}</style></head>
+@media(prefers-reduced-motion:reduce){#loanStamp,#loanInk{animation:none}}</style><style id="grBarMenuCss">
+html.phone-room #roomView .room-tools > :is(#roomMusicBtn,#roomTheme,.mobile-action:not(.bar-more-btn)){display:none}
+html.phone-room #roomView .room-tools > .bar-more-btn{display:inline-flex;align-items:center;justify-content:center;min-width:40px;font-weight:700}
+html.phone-room #roomView.bar-more .room-tools{position:absolute;right:6px;top:34px;z-index:70;display:flex;flex-direction:column;align-items:stretch;gap:6px;background:rgba(8,10,22,.97);border:1px solid rgba(236,201,110,.35);border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+html.phone-room #roomView.bar-more .room-tools > :is(#roomMusicBtn,#roomTheme,.mobile-action){display:inline-flex;align-items:center;justify-content:center}
+html.phone-room #roomView.bar-more .room-tools > #roomSwitch,html.phone-room #roomView.bar-more .room-tools > #roomWalletPill{display:none}
+</style></head>
 <body>
 <div class="bg-suits" aria-hidden="true"><span>♠</span><span>♥</span><span>♦</span><span>♣</span><span>中</span><span>發</span></div>
 
@@ -5629,7 +5636,7 @@ function initBankDialog(){
   };
   paint();
 }
-const __touchCss = "html.touch-phone[data-game][data-theme] button,html.touch-phone[data-game][data-theme] [role=button]{touch-action:manipulation}\nhtml.touch-phone[data-game][data-theme] button{min-height:44px!important;font-size:16px!important;padding-left:9px!important;padding-right:9px!important}\nhtml.touch-phone[data-game][data-theme] button.btn-ghost{min-height:44px!important;font-size:16px!important;padding-left:10px!important;padding-right:10px!important}\nhtml.touch-phone[data-game][data-theme] button.btn,html.touch-phone[data-game][data-theme] button.spin-btn,html.touch-phone[data-game][data-theme] button.deal,\nhtml.touch-phone[data-game][data-theme] button.roll,html.touch-phone[data-game][data-theme] button.go,html.touch-phone[data-game][data-theme] button.primary,\nhtml.touch-phone[data-game][data-theme] button.pass,html.touch-phone[data-game][data-theme] button.side-btn{min-height:58px!important;font-size:21px!important;padding-left:14px!important;padding-right:14px!important}\nhtml.touch-phone[data-game][data-theme] button.chip,html.touch-phone[data-game][data-theme] button.bet-btn,html.touch-phone[data-game][data-theme] button.size-btn,\nhtml.touch-phone[data-game][data-theme] button.mode-btn{min-height:52px!important;font-size:18px!important}\nhtml.touch-phone[data-game][data-theme] button.chip{min-width:52px!important;width:52px!important;height:52px!important;padding:0!important}\nhtml.touch-phone[data-game][data-theme] button.bet-btn{min-width:52px!important}\nhtml.touch-phone[data-game][data-theme] button.size-btn{min-width:46px!important}\nhtml.touch-phone[data-game][data-theme] .chat-btn{min-height:44px!important;font-size:16px!important}\nhtml.touch-phone[data-game][data-theme] .cheat-act{min-height:46px!important;font-size:16px!important}\nhtml.touch-phone[data-game][data-theme] #cheatClose{min-height:44px!important;min-width:44px!important;width:44px!important;height:44px!important}\nhtml.touch-phone[data-game][data-theme] button.cheat-tab{min-width:44px!important;min-height:44px!important;font-size:16px!important;padding:8px!important}\nhtml.touch-phone[data-game][data-theme] button.ccell{min-height:44px!important;font-size:15px!important}";
+const __touchCss = "html.touch-phone[data-game][data-theme] button,html.touch-phone[data-game][data-theme] [role=button]{touch-action:manipulation}\nhtml.touch-phone[data-game][data-theme] button{min-height:48px!important;font-size:14.5px!important;padding-left:9px!important;padding-right:9px!important}\nhtml.touch-phone[data-game][data-theme] button.btn-ghost{min-height:48px!important;font-size:14.5px!important;padding-left:10px!important;padding-right:10px!important}\nhtml.touch-phone[data-game][data-theme] button.btn,html.touch-phone[data-game][data-theme] button.spin-btn,html.touch-phone[data-game][data-theme] button.deal,\nhtml.touch-phone[data-game][data-theme] button.roll,html.touch-phone[data-game][data-theme] button.go,html.touch-phone[data-game][data-theme] button.primary,\nhtml.touch-phone[data-game][data-theme] button.pass,html.touch-phone[data-game][data-theme] button.side-btn{min-height:66px!important;font-size:19px!important;padding-left:14px!important;padding-right:14px!important}\nhtml.touch-phone[data-game][data-theme] button.chip,html.touch-phone[data-game][data-theme] button.bet-btn,html.touch-phone[data-game][data-theme] button.size-btn,\nhtml.touch-phone[data-game][data-theme] button.mode-btn{min-height:56px!important;font-size:16px!important}\nhtml.touch-phone[data-game][data-theme] button.chip{min-width:56px!important;width:56px!important;height:56px!important;padding:0!important}\nhtml.touch-phone[data-game][data-theme] button.bet-btn{min-width:56px!important}\nhtml.touch-phone[data-game][data-theme] button.size-btn{min-width:48px!important}\nhtml.touch-phone[data-game][data-theme] .chat-btn{min-height:50px!important;font-size:14.5px!important}\nhtml.touch-phone[data-game][data-theme] .cheat-act{min-height:50px!important;font-size:14.5px!important}\nhtml.touch-phone[data-game][data-theme] #cheatClose{min-height:50px!important;min-width:50px!important;width:50px!important;height:50px!important}\nhtml.touch-phone[data-game][data-theme] button.cheat-tab{min-width:48px!important;min-height:48px!important;font-size:14.5px!important;padding:8px!important}\nhtml.touch-phone[data-game][data-theme] button.ccell{min-height:48px!important;font-size:14.5px!important}\nhtml.touch-phone[data-game][data-theme] button.runner{min-height:30px!important;font-size:13.5px!important}\nhtml.touch-phone[data-game][data-theme] #btnStart,html.touch-phone[data-game][data-theme] #btnNext{min-height:60px!important;font-size:20px!important}";
 function buildGameDoc(id) {
   const g = GAMES[id];
   const key = g.mode === 'fish' ? 'dice.html#fish' : g.file;

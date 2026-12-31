@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="neon">
 <head>
-<meta name="game-version" content="1.1.1">
+<meta name="game-version" content="1.2.0">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store,no-cache,must-revalidate">
@@ -3555,9 +3555,13 @@ document.addEventListener('click',e=>{
     return flavorize(pick(pool), theme, 0.14);
   }
 
+  function debtAside(){
+    try{return window.parent.grDebtRemark?.()||''}catch{return ''}
+  }
   function tableLines(game, action, ctx) {
     ctx = ctx || {};
-    var out = eventPool(game, action, ctx.theme || themeId(), ctx);
+    var out = eventPool(game, action, ctx.theme || themeId(), ctx).slice();
+    const aside=debtAside();if(aside)out.push(aside);
     // 动态称呼/数值
     if (ctx.target) out.push(ctx.target + '，这把轮到你了。');
     if (ctx.amount && (action === 'raise' || action === 'bet' || action === 'allin')) out.push(ctx.amount + '，跟得上吗？');
@@ -3813,6 +3817,8 @@ document.addEventListener('click',e=>{
     } else {
       line = pick(eventPool(g, event, themeId(), data));
     }
+    const aside=debtAside();
+    if(aside&&Math.random()<.16)line=aside;
     line = flavorize(line, themeId(), 0.14);
     if (dock && dock.toast) dock.toast(who, line, '');
     return { name: who, text: line };
@@ -4163,6 +4169,13 @@ async function unlock(){
 function setEnabled(v){s.enabled=!!v;save();if(v)unlock();else restart()}
 function endDifficultyCut(){clearTimeout(cutTimer);if(s.cutTier){s.cutTier='';restart()}}
 function event(kind,value){
+ if(kind==='loan'&&bus&&s.enabled&&!s.cutTier){
+   const t=ctx.currentTime+.02;
+   play('low',57,t,.23,.45,bus);
+   for(const offset of [.12,.19,.245])play('stick',63,t+offset,.11,.35,bus);
+   play('metal',64,t+.22,.46,.15,bus);
+   return;
+ }
  if(kind==='finish'){
    streak=value>0?streak+1:0;
    let empty=false;try{empty=Number(localStorage.gr_wallet_v1)===0}catch{}
@@ -4698,7 +4711,53 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 </script>
 <!--GR:arcade-end-->
-</head>
+<style id="loanStyle">#bankDialog{width:min(460px,95vw);max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;background:linear-gradient(140deg,#ffffff0c,transparent 44%),var(--ink)!important;color:#fbf7f0!important;border:1px solid var(--accent)!important;font:14px/1.45 system-ui;scrollbar-width:thin}
+#bankDialog [hidden]{display:none!important}
+#bankDialog .bank-card{padding:18px 20px}
+#bankDialog .bank-head{color:var(--accent)!important;font-size:22px;margin-bottom:13px;line-height:1.25}
+#bankDialog small,#bankDialog .bank-field{color:#eee9e0;font-size:12px;letter-spacing:.4px}
+#bankDialog .bank-head small{font:11px monospace;letter-spacing:2px}
+#bankDialog #bankX{color:white;width:36px;height:36px;border:1px solid #ffffff44;border-radius:50%}
+#bankDialog .loan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:12px;color:#eee9e0}
+.loan-grid b{display:block;font-size:clamp(15px,4.6vw,20px);color:var(--accent);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#bankDebt{color:#ffb099}
+#bankVoice{margin:10px 0 0;padding-left:9px;border-left:2px solid var(--accent);color:#f6ead6;font-size:13px}
+#bankDialog input{background:#0004!important;color:white!important;border:1px solid #ffffff52!important;font:600 17px system-ui;padding:8px 12px}
+#bankDialog input:focus{outline:2px solid var(--accent)}
+#bankDialog .bank-actions{display:flex;gap:6px}
+#bankDialog .bank-actions button,#bankDialog #bankClose{background:#ffffff0d;color:#fff;border:1px solid #ffffff50;border-radius:8px;min-height:38px;min-width:0;padding:6px 9px;letter-spacing:0;font-size:14px;overflow-wrap:anywhere}
+#bankDialog .quick button{flex:1;padding:3px;font-size:13px;min-height:32px}
+#bankDialog :is(#bankBorrow,#loanConfirm){background:var(--accent);color:var(--ink);font-weight:900}
+#bankDialog .bank-actions .danger{color:#ffb79c}
+.loan-slip{background:repeating-linear-gradient(0deg,#58381f07 0 1px,transparent 1px 4px),#f8edd6;color:#3e291a;border-radius:8px;position:relative;padding:12px 16px;margin-top:12px;font-variant-numeric:tabular-nums}
+.loan-slip header,.loan-slip>div,#loanStats div,#bankDialog .bank-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.loan-slip header{font:700 17px serif;border-bottom:1px dashed #74543877;letter-spacing:2px;padding-bottom:7px;margin-bottom:6px}
+.loan-slip header span{font:700 11px system-ui;letter-spacing:1px}
+.loan-slip>div,#loanStats div{overflow-wrap:anywhere;padding:2px 0;font-size:13px}
+.loan-slip .loan-sum{font-size:15px;font-weight:800}
+#loanCash{color:#086349}
+#loanDue{color:#a12417}
+#bankDialog .loan-slip small{display:block;margin-top:6px;color:#674b36;font-size:11px}
+#loanStamp{color:#ab2918;border:3px double;border-radius:6px;padding:2px 9px;transform:rotate(-8deg);font:bold 17px serif;letter-spacing:2px;animation:stampLoan .42s ease-out}
+#loanInk{font:italic bold 15px serif;animation:signLoan .36s ease-out}
+@keyframes stampLoan{from{transform:scale(1.6) rotate(-22deg);opacity:0}}
+@keyframes signLoan{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+#bankDialog[data-venue=neon] .loan-slip{background:repeating-linear-gradient(0deg,#80f1f211 0 1px,transparent 1px 5px),#cef6ef;border-radius:0;clip-path:polygon(0 0,95% 0,100% 10%,100% 100%,5% 100%,0 90%)}
+#bankDialog[data-venue=arcade] .loan-slip{border-radius:0;box-shadow:4px 4px #df538d;font-family:monospace}
+#bankDialog[data-venue=classical] .loan-slip{outline:3px double #855c29;outline-offset:-6px}
+#bankDialog[data-venue=vegas] .loan-slip{border:4px dotted #af3061}
+#bankDialog[data-venue=hongkong] .loan-slip{background:#ffe3dd;border-left:6px solid #ab2918}
+#bankDialog[data-venue=cantonese] .loan-slip{border-radius:1px;background:repeating-linear-gradient(90deg,#a4602012 0 1px,transparent 1px 22px),#fae8bb;font-family:KaiTi,serif}
+#bankDialog[data-venue=macau] .loan-slip{border-block:5px double #4885b3;background:#e6f2fb}
+#bankDialog[data-venue=egypt] .loan-slip{border-inline:6px double #785622;background:#f5d998}
+#bankDialog[data-venue=monaco] .loan-slip{background:linear-gradient(120deg,#fffdf7,#e8edf5);border-top:4px solid #de465a}
+#bankDialog .bank-msg{min-height:0;font-size:13px;color:#acffdc}
+#bankDialog .err{color:#ffb5a2}
+#bankDialog details{border-top:1px solid #ffffff33;padding:9px 0;margin:0}
+#bankDialog summary{cursor:pointer;font-size:13px}
+#bankDialog .bank-foot{margin:0}
+@media(max-width:480px),(max-height:740px){#bankDialog .bank-card{padding:12px}#bankDialog .bank-head{font-size:18px;margin-bottom:8px}#bankDialog .bank-field{margin:8px 0 4px}.loan-slip{padding:10px 14px}}
+@media(prefers-reduced-motion:reduce){#loanStamp,#loanInk{animation:none}}</style></head>
 <body>
 <div class="bg-suits" aria-hidden="true"><span>♠</span><span>♥</span><span>♦</span><span>♣</span><span>中</span><span>發</span></div>
 
@@ -4714,7 +4773,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     <div class="head-side">
       <span class="pill" id="walletPill" style="border-color:rgba(236,201,110,.6);box-shadow:0 0 14px rgba(236,201,110,.18)">总筹码 <b>10,000</b></span>
       <span class="pill" id="totalPill">全新开局 · 本地存档</span>
-      <button class="btn-gold" id="walletResetBtn" style="background:rgba(0,0,0,.35);color:#ffe6ae;border-color:rgba(236,201,110,.4);box-shadow:none">筹码管理</button>
+      <button class="btn-gold" id="walletResetBtn" style="background:rgba(0,0,0,.35);color:#ffe6ae;border-color:rgba(236,201,110,.4);box-shadow:none">钱庄</button>
       <button class="btn-gold" id="motionBtn" aria-pressed="true" title="控制装饰灯效，初始跟随系统设置">动效开</button>
       <button class="btn-gold" id="randomBtn">随机开一桌</button>
     </div>
@@ -5237,7 +5296,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     </a>
   </main>
 
-  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.1.1</footer>
+  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.2.0</footer>
 </div>
 
 <!-- 房间：内嵌游戏 -->
@@ -5255,32 +5314,32 @@ document.addEventListener('DOMContentLoaded',()=>{
   <div class="frame-wrap" id="frameWrap"></div>
 </div>
 
-<dialog id="bankDialog" class="bank-dialog">
-  <div class="bank-card">
-    <div class="bank-head"><span>筹码管理</span><button type="button" id="bankX" aria-label="关闭">×</button></div>
-    <div class="bank-row"><span>总筹码（可为 0）</span><b id="bankTotal">0</b></div>
-    <div class="bank-row debt"><span>欠款 · 借款不计利息</span><b id="bankDebt">0</b></div>
-    <label class="bank-field">借入 / 还款金额
-      <input id="moneyValue" type="number" min="0" step="1" value="100" inputmode="decimal">
-    </label>
-    <div class="bank-actions">
-      <button type="button" id="bankBorrow">借入</button>
-      <button type="button" id="bankRepay">还款</button>
-      <button type="button" id="debtAll">还清全部</button>
-    </div>
-    <details class="bank-cheat" id="moneyCheat">
-      <summary>作弊调整 · 直接设定余额</summary>
-      <input id="moneyCustom" type="number" min="0" step="1" placeholder="输入目标余额" inputmode="decimal">
-      <div class="bank-actions">
-        <button type="button" id="bankAdjust">设为该数</button>
-        <button type="button" id="bankAdd1k">+1000</button>
-        <button type="button" class="danger" id="bankZero">清零</button>
-      </div>
-      <p class="bank-note">自由加减筹码属于作弊功能，只影响本机娱乐存档；借款与还款按实际金额流转。</p>
-    </details>
-    <p class="bank-msg" id="bankMsg"></p>
-    <div class="bank-foot"><button type="button" id="bankClose">完成</button></div>
-  </div>
+<dialog id="bankDialog" class="bank-dialog" aria-labelledby="loanTitle">
+ <div class="bank-card">
+  <div class="bank-head"><div><small id="loanSerial"></small><div id="loanTitle"></div></div><button id="bankX" aria-label="关闭">×</button></div>
+  <div class="loan-grid"><span>持有筹码<b id="bankTotal"></b></span><span>未还欠款<b id="bankDebt"></b></span><span>净资产<b id="bankNet"></b></span></div>
+  <p id="bankVoice"></p>
+  <label class="bank-field">借款或还款金额<input id="moneyValue" type="number" min="0" step="0.01" value="100" inputmode="decimal"></label>
+  <div class="bank-actions quick"><button>100</button><button>500</button><button>1000</button><button>5000</button><button value="10000">1万</button></div>
+  <section class="loan-slip">
+   <header><b>九出十三归</b><span id="loanForm"></span></header>
+   <div>出款扣费 10%<b id="loanFee"></b></div><div>一次性利息 30%<b id="loanInterest"></b></div>
+   <div class="loan-sum">实际到账<b id="loanCash"></b></div><div class="loan-sum">新增欠款<b id="loanDue"></b></div>
+   <small>按借款面额计算，借时计息，不滚息。提前还款不减免。</small>
+   <div id="loanSign" hidden><span id="loanInk"></span><strong id="loanStamp"></strong></div>
+  </section>
+  <p class="bank-msg" id="bankMsg" role="status"></p>
+  <div class="bank-actions" id="loanActions"><button id="bankBorrow">借入</button><button id="bankRepay">还款</button><button id="debtAll">还清全部</button></div>
+  <div class="bank-actions" id="signActions" hidden><button id="loanCancel">返回修改</button><button id="loanConfirm">确认画押</button></div>
+  <details id="loanReport"><summary>往来账簿</summary><div id="loanStats"></div><small>仅统计更新后的借还。作弊调整过的欠款不计入翻身纪录。</small></details>
+  <details class="bank-cheat" id="moneyCheat"><summary>作弊调整 · 筹码与欠款</summary>
+    <input id="moneyCustom" type="number" min="0" step=".01" aria-label="目标余额" inputmode="decimal">
+    <div class="bank-actions"><button id="bankAdjust">设定余额</button><button id="bankAdd1k">+1000</button><button class="danger" id="bankZero">余额清零</button></div>
+    <input id="debtCustom" type="number" min="0" step=".01" aria-label="目标欠款" inputmode="decimal">
+    <div class="bank-actions"><button id="debtAdjust">设定欠款</button><button class="danger" id="debtZero">一键销账</button></div>
+  </details>
+  <div class="bank-foot"><small>仅限本机游戏筹码</small><button id="bankClose">完成</button></div>
+ </div>
 </dialog>
 
 <script>
@@ -5428,57 +5487,134 @@ function renderWallet(force) {
   return true;
 }
 /* 借款 / 还款 / 作弊调整 */
-function bankTransact(action, x) {
-  if (!Number.isFinite(x) || x <= 0 || x > 1e11) return { ok: false, msg: '金额需为大于 0 的数字。' };
-  let b = wallet(), d = walletDebt();
-  if (action === 'borrow') {
-    if (b + x > 1e12 || d + x > 1e12) return { ok: false, msg: '金额超出上限。' };
-    setWallet(b + x); setDebt(d + x);
-    return { ok: true, msg: '已借入 ' + x + '，欠款 ' + coin2(d + x) + '。' };
-  }
-  if (action === 'repay') {
-    if (x > b + 1e-9) return { ok: false, msg: '还款不能超过当前总筹码。' };
-    if (x > d + 1e-9) x = d;
-    if (x <= 0) return { ok: false, msg: '没有可偿还的欠款。' };
-    setWallet(b - x); setDebt(d - x);
-    return { ok: true, msg: '已偿还 ' + coin2(x) + '，剩余欠款 ' + coin2(Math.max(0, d - x)) + '。' };
-  }
-  return { ok: false, msg: '未知操作。' };
+const loanVenues={
+ neon:['黑市信用终端','身份核验','电子签名','核准','#69f8eb','#10142b','额度已接通。别把明天的筹码也花了。'],
+ arcade:['代币赊账处','PLAYER 01','按下 START','入币','#ffca51','#241044','续关可以，欠条可没法读档。'],
+ classical:['皇家信贷部','私人契约','羽笔签署','封缄','#f3d287','#29121b','阁下，请在火漆冷却之前签名。'],
+ vegas:['Golden Credit','VIP MARKER','签发支票','兑付','#ff99cc','#310e28','今晚的灯很亮，账单也看得很清楚。'],
+ hongkong:['九龙财务公司','私人借据','按手印','放款','#ffbd64','#082825','睇清楚先签，白纸黑字，大家好做。'],
+ cantonese:['西关放数档','西关借据','落笔画押','银讫','#efbd72','#2e1b11','饮啖茶，条数计清楚先好落笔。'],
+ macau:['葡京贵宾信贷','贵宾签单','签署筹码单','已兑','#99d6ff','#0d2344','贵宾厅替您留了位，账房也留了底。'],
+ egypt:['法老金库','金库契文','铭刻契文','金印','#ffe079','#123533','金砂会流走，契文会留下。'],
+ monaco:['王室私人银行','BON DE CRÉDIT','签署支票','准付','#ffdcb1','#192c45','先生，游艇可以靠岸，账单还在这里。']
+};
+const ledgerKey='gr_credit_history_v1';
+const fmtLoan=n=>coin2(n).toLocaleString('en-US',{maximumFractionDigits:2});
+function ledger(){
+  let old={};try{old=JSON.parse(localStorage.getItem(ledgerKey))||{}}catch{}
+  const h={borrow:0,fee:0,interest:0,repaid:0,peak:0,cycle:0,record:0,count:0,edited:false};
+  for(const k of Object.keys(h))if(Number.isFinite(old[k])&&old[k]>=0)h[k]=old[k];
+  h.edited=!!old.edited;return h;
 }
-function initBankDialog() {
-  const dlg = $('bankDialog');
-  if (!dlg || dlg.dataset.ready) return;
-  dlg.dataset.ready = '1';
-  const msg = (text, bad) => { const m = $('bankMsg'); m.textContent = text || ''; m.classList.toggle('err', !!bad); };
-  const paint = () => {
-    $('bankTotal').textContent = wallet().toLocaleString('en-US', { maximumFractionDigits: 2 });
-    $('bankDebt').textContent = walletDebt().toLocaleString('en-US', { maximumFractionDigits: 2 });
-    $('debtAll').disabled = !(walletDebt() > 0 && wallet() > 0);
-    $('bankRepay').disabled = !(walletDebt() > 0 && wallet() > 0);
-    $('moneyCustom').value = wallet();
-    renderWallet();
-  };
-  const open = () => { msg(''); paint(); if (!dlg.open) dlg.showModal(); };
-  window.openBankDialog = open;
-  $('walletResetBtn').onclick = open;
-  $('walletPill').onclick = open;
-  $('bankClose').onclick = () => dlg.close();
-  $('bankX').onclick = () => dlg.close();
-  $('bankBorrow').onclick = () => { const r = bankTransact('borrow', +$('moneyValue').value); msg(r.msg, !r.ok); paint(); };
-  $('bankRepay').onclick = () => { const r = bankTransact('repay', +$('moneyValue').value); msg(r.msg, !r.ok); paint(); };
-  $('debtAll').onclick = () => { const x = Math.min(wallet(), walletDebt()); const r = bankTransact('repay', x); msg(r.msg, !r.ok); paint(); };
-  $('bankAdjust').onclick = () => {
-    const x = +$('moneyCustom').value;
-    if (!Number.isFinite(x) || x < 0 || x > 1e12) { msg('请输入 0 到 1 万亿之间的余额。', true); return; }
-    setWallet(x); msg('作弊已生效：余额设为 ' + coin2(x) + '。'); paint();
-  };
-  $('bankZero').onclick = () => { setWallet(0); msg('作弊已生效：余额清零（欠款不变）。'); paint(); };
-  $('bankAdd1k').onclick = () => { setWallet(wallet() + 1000); msg('作弊已生效：余额 +1000。'); paint(); };
-  $('roomWalletPill').onclick = () => {
-    if (frameEl) {
-      if (!confirm('返回大厅办理借还或调整余额？离桌将结束当前游戏，未结算牌局按各游戏规则处理。')) return;
-      goBack();
+function loanQuote(x){
+  const cents=Math.round(x*100);
+  if(!Number.isFinite(x)||x<=0||x>1e11||cents%10||Math.abs(x-cents/100)>1e-7)return null;
+  return {fee:cents/1000,interest:cents*3/1000,cash:cents*9/1000,due:cents*13/1000};
+}
+function bankTransact(action,x){
+  const b=wallet(),d=walletDebt(),h=ledger(),fail=msg=>({ok:false,msg});
+  if(!Number.isFinite(x)||x<0||x>1e12||coin2(x)!==x)return fail('金额需在 0 至 1 万亿之间，最多两位小数。');
+  let balance=b,debt=d,msg;
+  if(action==='borrow'){
+    const q=loanQuote(x);
+    if(!q)return fail('借款面额须为 0.1 的整数倍，单笔最多 1000 亿。');
+    balance=coin2(b+q.cash);debt=coin2(d+q.due);
+    if(balance>1e12||debt>1e12)return fail('余额或欠款将超过上限。');
+    if(!d){h.edited=false;h.cycle=0}
+    h.count++;h.borrow=coin2(h.borrow+x);h.interest=coin2(h.interest+q.interest);h.fee=coin2(h.fee+q.fee);
+    h.peak=Math.max(h.peak,debt);h.cycle=Math.max(h.cycle,debt);
+    msg='到账 '+fmtLoan(q.cash)+'，新增欠款 '+fmtLoan(q.due)+'。';
+  }else if(action==='repay'){
+    x=Math.min(x,d);
+    if(!x||x>b)return fail('请填写不超过持有筹码的正数。');
+    balance=coin2(b-x);debt=coin2(d-x);h.repaid=coin2(h.repaid+x);
+    if(!debt){if(!h.edited)h.record=Math.max(h.record,h.cycle);h.cycle=0;h.edited=false}
+    msg='已还 '+fmtLoan(x)+(debt?'，尚欠 '+fmtLoan(debt)+'。':'，全部结清。');
+  }else if(action==='balance'||action==='debt'){
+    if(action==='balance')balance=x;else debt=x;
+    if(debt)h.edited=true;
+    msg='作弊调整已生效，借还记录未改动。';
+  }else return fail('未知操作。');
+  try{setWallet(balance);setDebt(debt);localStorage.setItem(ledgerKey,JSON.stringify(h))}
+  catch{try{setWallet(b);setDebt(d)}catch{}return fail('存档写入失败，请检查浏览器存储空间。')}
+  return {ok:true,msg};
+}
+function debtRemark(b=wallet(),d=walletDebt()){
+  return d>=1e6?'大哥，保重身体。全钱庄都指望您了。':d>=1e5?'您现在是本号的重要资产了。':d>b?'账房刚问，这把赢了算谁的？':d?'账本还开着，慢慢来。':'';
+}
+window.grDebtRemark=debtRemark;
+function initBankDialog(){
+  const dlg=$('bankDialog'),input=$('moneyValue');
+  if(!dlg||dlg.dataset.ready)return;
+  dlg.dataset.ready='1';
+  let pending=null,v;
+  const text=(id,value)=>$(id).textContent=value;
+  function msg(value,bad=false){text('bankMsg',value);$('bankMsg').classList.toggle('err',bad)}
+  function quote(){
+    const q=loanQuote(input.valueAsNumber);
+    for(const [id,key] of [['loanFee','fee'],['loanInterest','interest'],['loanCash','cash'],['loanDue','due']])text(id,q?fmtLoan(q[key]):'—');
+  }
+  function review(x=null){
+    pending=x;
+    input.readOnly=!!x;
+    $('loanActions').hidden=!!x;$('signActions').hidden=!x;
+    dlg.querySelectorAll('.quick button,.bank-cheat button').forEach(b=>b.disabled=!!x);
+    $('loanSign').hidden=true;
+  }
+  function paint(){
+    const b=wallet(),d=walletDebt(),h=ledger();
+    const id=document.documentElement.dataset.theme;
+    v=loanVenues[id]||loanVenues.neon;
+    dlg.dataset.venue=id;dlg.style.setProperty('--accent',v[4]);dlg.style.setProperty('--ink',v[5]);
+    text('loanTitle',v[0]);text('loanSerial','筹码管理  /  '+(h.count?'已签 '+h.count+' 笔':'尚未签单'));
+    text('loanForm',v[1]);text('loanConfirm',v[2]);text('loanStamp',v[3]);
+    text('bankVoice',debtRemark(b,d)||v[6]);
+    text('bankTotal',fmtLoan(b));text('bankDebt',fmtLoan(d));text('bankNet',fmtLoan(b-d));
+    $('bankRepay').disabled=$('debtAll').disabled=!(b&&d);
+    text('debtAll',b<d?'还 '+fmtLoan(b):'还清全部');
+    $('moneyCustom').value=b;$('debtCustom').value=d;
+    $('loanStats').innerHTML=[['累计借款面额',h.borrow],['累计出款扣费',h.fee],['累计计息',h.interest],['已还筹码',h.repaid],['最高负债',h.peak],['最高结清纪录',h.record]].map(([k,n])=>'<div>'+k+'<b>'+fmtLoan(n)+'</b></div>').join('');
+    quote();renderWallet();
+  }
+  function execute(action,x){
+    const r=bankTransact(action,x);
+    review();paint();msg(r.msg,!r.ok);
+    if(!r.ok)return;
+    if(action==='repay'&&!walletDebt())text('bankVoice','账本合上了。还真让你翻身了！');
+    if(action==='borrow'){
+      text('loanInk',v[2]+'  ✓   № '+String(ledger().count).padStart(5,'0'));$('loanSign').hidden=false;
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('bankTotal').animate?.([{transform:'translateY(-7px)',opacity:.4},{transform:'none',opacity:1}],{duration:500});
+      window.GRMusic?.event('loan');
     }
+  }
+  const open=()=>{review();msg('');paint();$('moneyCheat').open=false;$('loanReport').open=false;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
+  window.openBankDialog=open;
+  $('walletResetBtn').onclick=$('walletPill').onclick=open;
+  $('bankClose').onclick=$('bankX').onclick=()=>dlg.close();
+  input.oninput=()=>{review();quote();msg('')};
+  dlg.querySelectorAll('.quick button').forEach(b=>b.onclick=()=>{input.value=b.value||b.textContent;input.oninput()});
+  $('bankBorrow').onclick=()=>{
+    const x=input.valueAsNumber,q=loanQuote(x);
+    if(!q)return msg('借款面额须为 0.1 的整数倍，单笔最多 1000 亿。',true);
+    quote();
+    review({x,b:wallet(),d:walletDebt()});
+    msg('确认借 '+fmtLoan(x)+'？签后余额 '+fmtLoan(pending.b+q.cash)+'，总欠款 '+fmtLoan(pending.d+q.due)+'。');
+  };
+  $('loanCancel').onclick=()=>{review();msg('')};
+  $('loanConfirm').onclick=()=>{
+    if(!pending)return;
+    if(pending.b!==wallet()||pending.d!==walletDebt()||pending.x!==input.valueAsNumber){review();paint();return msg('账目有变，请重新确认。',true)}
+    execute('borrow',pending.x);
+  };
+  $('bankRepay').onclick=()=>execute('repay',input.valueAsNumber);
+  $('debtAll').onclick=()=>execute('repay',Math.min(wallet(),walletDebt()));
+  $('bankAdjust').onclick=()=>execute('balance',$('moneyCustom').valueAsNumber);
+  $('bankZero').onclick=()=>execute('balance',0);
+  $('bankAdd1k').onclick=()=>execute('balance',coin2(wallet()+1000));
+  $('debtAdjust').onclick=()=>execute('debt',$('debtCustom').valueAsNumber);
+  $('debtZero').onclick=()=>execute('debt',0);
+  $('roomWalletPill').onclick=()=>{
+    if(frameEl){if(!confirm('返回大厅办理借还或调整余额？离桌将结束当前游戏，未结算牌局按各游戏规则处理。'))return;goBack()}
     open();
   };
   paint();

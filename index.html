@@ -3771,7 +3771,8 @@ document.addEventListener('click',e=>{
       if (backdrop) backdrop.className = 'show';
       btn.hidden = true;
       btn.setAttribute('aria-expanded', 'true');
-      try { input.focus(); } catch (e) {}
+      // 触屏设备不自动聚焦输入框，避免一开面板就弹键盘挡住梗列表
+      try { if (!('ontouchstart' in window) && window.matchMedia && window.matchMedia('(pointer:fine)').matches) input.focus(); } catch (e) {}
     }
     btn.addEventListener('click', function (e) { e.stopPropagation(); if (panel.hidden) openPanel(); else closePanel(); });
     if (backdrop) backdrop.addEventListener('click', function (e) { e.stopPropagation(); closePanel(); });

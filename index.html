@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="neon">
 <head>
-<meta name="game-version" content="1.2.0">
+<meta name="game-version" content="1.3.0">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store,no-cache,must-revalidate">
@@ -3876,6 +3876,166 @@ document.addEventListener('click',e=>{
   else init();
 })();
 </script>
+<style id="peerCss" media="not all">
+#roomView #peerButton{flex:none;max-width:135px;overflow:hidden;text-overflow:ellipsis;color:#ffe09c;background:#171623;border:1px solid #ac8c51;cursor:pointer}
+#roomView #peerButton[data-trend=up],#peerPanel .up{color:#78f1c1}
+#roomView #peerButton[data-trend=down],#peerPanel .down{color:#ff9e91}
+#peerPanel{margin:auto;padding:0;background:linear-gradient(145deg,#22273b,#101221);color:#f7f3e7;border:1px solid #aa9057;border-radius:16px;width:min(480px,94vw);max-height:86vh;max-height:86dvh;overflow:auto;font:14px/1.5 system-ui;box-shadow:0 18px 60px #0009}
+#peerPanel::backdrop{background:#030616ae}
+#peerPanel header{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;background:#171b2d;color:#ffdc92;font-weight:800;font-size:18px;position:sticky;top:0}
+#peerPanel button{width:36px;height:36px;border:1px solid #ffffff42;border-radius:50%;background:#ffffff0a;color:white;font-size:22px;cursor:pointer}
+#peerPanel main{padding:0 16px 16px}
+#peerPanel summary{cursor:pointer;padding:12px 0;color:#ffdc92}
+#peerPanel details{border-top:1px solid #ffffff25}
+#peerPanel .captions,#peerPanel details div{display:grid;grid-template-columns:26% minmax(0,1fr) minmax(58px,auto);gap:8px;align-items:center;padding:9px 0;border-top:1px dashed #ffffff20;overflow-wrap:anywhere}
+#peerPanel strong{text-align:right;font-variant-numeric:tabular-nums;max-width:112px}
+#peerPanel span,#peerPanel p{font-size:13px;color:#c1cbe5}
+#peerPanel p{padding:10px 0}
+@media(max-width:920px),(max-height:600px){#roomView #peerButton{font-size:12px;max-width:104px;padding:4px 6px}}
+
+
+#peerPanel .captions{font-size:12px;color:#b0c1d5}
+#peerPanel .captions b:last-child{text-align:right}
+html.phone-room.upright #peerPanel{transform:rotate(90deg);width:min(480px,90vh);max-width:90vh;max-height:92vw;position:fixed;inset:-100vmax}
+html.phone-room #peerPanel details div{padding:6px 0}
+
+</style>
+<script id="peersRuntime" type="text/plain">
+// Room ledger: tickets never debit the human wallet. Only point games need a wallet bridge.
+(()=>{
+'use strict';
+const game=document.documentElement.dataset.game;
+const key='gr_table_net_v1_'+game, walletKey='gr_wallet_v1';
+const cents=n=>Math.round(Number(n)*100),money=n=>cents(n)/100;
+const fmt=n=>money(n).toLocaleString('zh-CN',{maximumFractionDigits:2});
+const signed=n=>(n>0?'+':'')+fmt(n);
+const solo=['slots','fruit'].includes(game);
+const labels={banker:'庄门',player:'闲门',anytriple:'任意围骰',tie:'和',playerPair:'闲对',bankerPair:'庄对',dragon:'龙',tiger:'虎',red:'红',black:'黑',odd:'单',even:'双',low:'小',high:'大',big:'大',small:'小',straight:'号码',column:'列',dozen:'打',win:'独赢',place:'位置',pair:'连赢',tri:'三重彩',trio:'三连赢'};
+const fish=['鱼','虾','蟹','葫芦','鸡','金钱'];
+const pools={baccarat:['banker','player','banker','player','tie','playerPair','bankerPair'],dragon:['dragon','tiger','dragon','tiger','tie'],roulette:['red','black','odd','even','high','low'],dice:['big','small','odd','even']};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const rules={doudizhu:'1 分 1 筹码 · 地主与两名农民分别结算',mahjong:'1 分 1 筹码 · 按本局合计分结算',bigtwo:'1 分 1 筹码 · 按各家分差结算',tractor:'胜方每人收 1 筹码 · 队友不对赌',dahuashu:'每次开盅输家付赢家 1 筹码',blackjack:'各座独立对庄 · 含分牌、加倍与保险',holdem:'按主池和边池分配 · 庄位仅决定行动顺序',zhajinhua:'按实际投入与分池结算',niuniu:'各闲家分别与庄家比牌',sangong:'各闲家分别与庄家比牌'};
+const rule=rules[game]||'各注独立对庄 · 跟投复制注单，自负盈亏';
+let history=[];
+try{history=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(history))history=[]}catch{}
+let current=null,btn,panel;
+function label(k){
+ if(k.startsWith('fish:'))return fish[+k.slice(5)];
+ if(k.startsWith('tri:'))return '围骰 '+k.slice(4);
+ if(k.startsWith('one:'))return '单骰 '+k.slice(4);
+ if(k.startsWith('tot:'))return k.slice(4)+'点';
+ return labels[k]||k;
+}
+function unpack(bets,mode){
+ if(mode==='race')return [{amt:bets.stake,name:labels[bets.type]+' '+bets.picks.map(i=>i+1).join('·')+'号 ×'+bets.odds}];
+ if(Array.isArray(bets))return bets.map(b=>({amt:b.amt,name:label(b.type)+(b.n==null?'':b.n)}));
+ return Object.keys(bets).filter(k=>bets[k]>0).map(k=>({amt:bets[k],name:label(k)}));
+}
+function open(bets,mode=game,raceOption){
+ const names=[...new Set(window.GRNames?.ai?.()||[])];
+ const round={rows:[],mode};
+ const choices=mode==='fish'?fish.map((_,i)=>'fish:'+i):pools[mode];
+ for(let i=0;i<4;i++){
+   let ticket,source='';
+   if(i===0)ticket=JSON.parse(JSON.stringify(bets));
+   else if(Math.random()<.36){
+     const other=pick(round.rows);
+     ticket=JSON.parse(JSON.stringify(other.ticket));source='跟投'+other.name+' · ';
+   }else{
+     const amt=pick([5,10,10,20,25,50,100]);
+     if(mode==='race')ticket=raceOption(amt);
+     else{const k=pick(choices);ticket=mode==='roulette'?[{type:k,amt}]:{[k]:amt}}
+   }
+   const parts=unpack(ticket,mode);
+   round.rows.push({name:i?(names[i-1]||'散客'+i):'你',ticket,detail:source+parts.map(x=>x.name+' '+fmt(x.amt)).join(' / '),stake:money(parts.reduce((a,x)=>a+x.amt,0))});
+ }
+ current=round;render();return round;
+}
+function book(rows,house,note=''){
+ if(rows.some(x=>!Number.isFinite(x.net)))return;
+ const total=rows.reduce((s,r)=>s+cents(r.net),0);
+ if(house){
+   const take=rows.reduce((s,r)=>s+Math.max(0,-cents(r.net)),0);
+   rows.push({name:game==='baccarat'?'赌场':'庄家',detail:'收 '+fmt(take/100)+' · 赔 '+fmt((take+total)/100)+'（不含退本）',net:-total/100});
+ }
+ else if(total!==0)return;
+ current=null;
+ history.unshift({rows,note,at:new Date().toLocaleTimeString('zh-CN',{hour12:false})});
+ history.length=Math.min(history.length,12);
+ try{localStorage.setItem(key,JSON.stringify(history))}catch{}
+ render();
+}
+function close(round,net,settle,free=false){
+ if(!round||current!==round)return;
+ const rows=round.rows.map(({ticket,name,detail,stake},i)=>{
+   const delta=i?settle(ticket):net;
+   return {name,detail,stake,net:money(delta)};
+ });
+ book(rows,true,free?'免注局 · 你的本金由庄家承担':'');
+}
+// Native tables have already moved the chips. This path records only.
+function native(names,nets,details=[],house=false){
+ book(nets.map((n,i)=>({name:i?names[i]:'你',net:money(n),detail:details[i]||'本局结算'})),house);
+}
+function points(names,deltas,details=[]){
+ const units=deltas.map(cents);
+ if(units.some(n=>!Number.isSafeInteger(n))||units.reduce((a,b)=>a+b,0)!==0)return;
+ const balance=cents(localStorage.getItem(walletKey)??100);
+ let note='';
+ if(units[0]<-balance){
+   // Match a short payment only against the affected winners, down to the cent.
+   const weight=units.reduce((s,x)=>s+Math.max(0,x),0),due=weight+units[0]+balance;
+   let seen=0;
+   units.forEach((x,i)=>{if(x>0){const before=Math.round(seen*due/weight);seen+=x;units[i]=Math.round(seen*due/weight)-before}});
+   units[0]=-balance;note='你的筹码不足，按可支付金额分摊。原始牌分照常记录。';
+ }
+ if(units[0])localStorage.setItem(walletKey,String((balance+units[0])/100));
+ try{parent.renderWallet?.(true)}catch{}
+ book(units.map((x,i)=>({name:i?names[i]:'你',net:x/100,detail:details[i]||('牌分 '+signed(deltas[i]))})),false,note);
+}
+function render(){
+ if(!btn||!panel)return;
+ const last=history[0];
+ btn.textContent=current?'同桌 · 已封盘':last?'同桌 '+signed(last.rows[0].net):'同桌明细';
+ btn.setAttribute('aria-label','查看同桌账单');btn.title=rule;btn.dataset.trend=current||!last?'':last.rows[0].net>0?'up':last.rows[0].net<0?'down':'';
+ if(!panel.open)return;
+ const list=panel.querySelector('main');list.replaceChildren();
+ const node=(p,t,str,cls='')=>{const e=parent.document.createElement(t);e.className=cls;e.textContent=str;p.appendChild(e);return e};
+ node(list,'p',rule);
+ if(current||last){const line=node(list,'div','','captions');node(line,'b','座位');node(line,'b','注单 / 结算依据');node(line,'b',current?'下注额':'净输赢')}
+ if(!current&&!last)node(list,'p','开局后在这里查看注单和各座输赢。');
+ for(const [i,r] of (current?[current,...history]:history).entries()){
+   const box=node(list,'details','');box.open=i===0;
+   node(box,'summary',r===current?'本局注单 · 等待开奖':r.at+'　你 '+signed(r.rows[0].net));
+   for(const row of r.rows){
+     const line=node(box,'div','');
+     node(line,'b',row.name);node(line,'span',row.detail);
+     node(line,'strong',r===current?fmt(row.stake):signed(row.net),row.net>0?'up':row.net<0?'down':'');
+   }
+   if(r.note)node(box,'p',r.note);
+ }
+}
+function mount(){
+ const d=parent.document,bar=d.querySelector('#roomView .room-bar');
+ if(!bar||!window.frameElement)return;
+ d.getElementById('peerButton')?.remove();d.getElementById('peerPanel')?.remove();
+ if(solo)return;
+ if(!d.getElementById('peerLedgerCSS')){
+   const sheet=d.createElement('style');sheet.id='peerLedgerCSS';sheet.textContent=d.getElementById('peerCss').textContent;d.head.appendChild(sheet);
+ }
+ btn=d.createElement('button');btn.id='peerButton';btn.className='room-switch';bar.insertBefore(btn,bar.querySelector('.room-tools'));
+ panel=d.createElement('dialog');panel.id='peerPanel';panel.innerHTML='<header>同桌账单<button aria-label="关闭">×</button></header><main></main>';
+ d.body.appendChild(panel);panel.querySelector('button').onclick=()=>panel.close();
+ btn.onclick=()=>{panel.showModal();render();panel.scrollTop=0};
+ panel.onclick=e=>{if(e.target===panel)panel.close()};
+ window.addEventListener('pagehide',()=>{btn.remove();panel.remove()},{once:true});
+ render();
+}
+window.GRPeers={open,close,native,points,getState:()=>({current,history})};
+document.addEventListener('DOMContentLoaded',mount,{once:true});
+})();
+
+</script>
 <script>
 /* 皮肤主题目录：色板、装饰、主题曲信息与命名池（赛马马名 / AI 牌友名）。
    主题编配见 theme-music.js。 */
@@ -5305,7 +5465,7 @@ html.phone-room #roomView.bar-more .room-tools > #roomSwitch,html.phone-room #ro
     </a>
   </main>
 
-  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.2.0</footer>
+  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.3.0</footer>
 </div>
 
 <!-- 房间：内嵌游戏 -->
@@ -5463,7 +5623,7 @@ function ensureSource(key){
   if (SOURCES[key]) return Promise.resolve();
   if (!__srcJobs[key]) {
     const name = 'src/' + key.replace(/[^a-z0-9]/gi, '_') + '.txt';
-    __srcJobs[key] = fetch(name).then(r => { if (!r.ok) throw new Error(name + " " + r.status); return r.text(); }).then(t => { SOURCES[key] = t; });
+    __srcJobs[key] = fetch(name + "?v=1.3.0").then(r => { if (!r.ok) throw new Error(name + " " + r.status); return r.text(); }).then(t => { SOURCES[key] = t; });
   }
   return __srcJobs[key];
 }
@@ -5646,16 +5806,17 @@ function buildGameDoc(id) {
   const themeCss=$('themeCss') ? $('themeCss').textContent : '';
   const themeRuntime=$('themeRuntime') ? $('themeRuntime').textContent : '';
   const dialogueRuntime=$('dialogueRuntime') ? $('dialogueRuntime').textContent : '';
+  const peerCss=$('peerCss') ? $('peerCss').textContent : '';
+  const peersRuntime=$('peersRuntime') ? $('peersRuntime').textContent : '';
   const curTheme=(window.GRThemeUI&&typeof GRThemeUI.current==='function'&&GRThemeUI.current())||document.documentElement.dataset.theme||'neon';
   const themeId=(window.GRCatalog&&window.GRCatalog.byId&&window.GRCatalog.byId[curTheme])?curTheme:'neon';
   const calm=document.documentElement.classList.contains('calm')?'calm':'';
   const doc=decodeSrc(SOURCES[key])
     .replace('<html ', '<html class="'+calm+(document.documentElement.classList.contains('phone-room')?' touch-phone':'')+(document.documentElement.classList.contains('tiny-room')?' small-phone':'')+'" data-game="'+id+'" data-theme="'+themeId+'" ')
-    .replace('<head>', ()=>'<head><script>'+themeRuntime+'<\/script><script>'+dialogueRuntime+'<\/script>')
-    .replace('</head>',()=>'<style>'+css+'</style><style id="grGameTheme">'+themeCss+'</style><style>'+__touchCss+'</style></head>');
+    .replace('<head>', ()=>'<head><script>'+themeRuntime+'<\/script><script>'+dialogueRuntime+'<\/script><script>'+peersRuntime+'<\/script>')
+    .replace('</head>',()=>'<style>'+css+'</style><style id="grGameTheme">'+themeCss+'</style><style id="grPeerStyle">'+peerCss+'</style><style>'+__touchCss+'</style></head>');
   return id === 'race' ? doc : doc.replace('</body>',()=>'<script>('+installArcade.toString()+')();<\/script></body>');
 }
-
 const LAST_KEY = 'lobby_last_game';
 const $ = id => document.getElementById(id);
 const signed = n => (n > 0 ? '+' + n : String(n));

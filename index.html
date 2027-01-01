@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="neon">
 <head>
-<meta name="game-version" content="1.3.1">
+<meta name="game-version" content="1.4.0">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store,no-cache,must-revalidate">
@@ -3642,6 +3642,7 @@ document.addEventListener('click',e=>{
 
   // ---------- 原生面板（牌桌）与通用弹幕坞共用 ----------
   function aiNames(n) {
+    if(window.GRPeers&&!NATIVE[gameId()]&&!['slots','fruit'].includes(gameId()))return GRPeers.names().slice(0,n||8);
     var arr = [];
     try { if (window.GRNames && typeof GRNames.ai === 'function') arr = GRNames.ai() || []; } catch (e) {}
     return uniq(arr.map(function (x) { return norm(x); }).filter(Boolean)).slice(0, Math.max(1, n || 8));
@@ -3658,7 +3659,7 @@ document.addEventListener('click',e=>{
     injectCss();
     var g = gameId();
     var names = aiNames(8).filter(function (n) { return n !== '你'; });
-    var targets = names.slice(0, 5);
+    var targets = names.slice(0, 6);
     var wrap = document.createElement('div');
     wrap.id = 'grTalkWrap';
     wrap.innerHTML = '<button id="grTalkBtn" type="button" aria-expanded="false" aria-controls="grTalkPanel">嘴替<small>聊两句</small></button>' +
@@ -3677,6 +3678,7 @@ document.addEventListener('click',e=>{
     var panel = document.getElementById('grTalkPanel');
     var backdrop = document.getElementById('grTalkBackdrop');
     var sel = document.getElementById('grTalkTarget');
+    window.addEventListener('gr-seats',function(){targets=aiNames(6);sel.length=1;targets.forEach(function(n){sel.add(new Option(n,n))})});
     var tabs = document.getElementById('grTalkTabs');
     var list = document.getElementById('grTalkList');
     var input = document.getElementById('grTalkInput');
@@ -3726,6 +3728,7 @@ document.addEventListener('click',e=>{
       }
       while (feed.children.length >= 4) feed.removeChild(feed.firstChild);
       var el = document.createElement('div'); el.className = 'grt-toast' + (cls ? ' ' + cls : '');
+      window.GRPeers?.speak(name,text);
       var b = document.createElement('b'); b.textContent = name; var s = document.createElement('span'); s.textContent = text;
       el.appendChild(b); el.appendChild(s); feed.appendChild(el);
       setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 5600);
@@ -3924,6 +3927,33 @@ html.touch-phone:is([data-game=dahuashu],[data-game=niuniu],[data-game=sangong],
 html.touch-phone[data-game=blackjack] #table .bj-guest .phead>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 html.touch-phone[data-game=blackjack] #table .bj-guest .phead{max-width:100%;gap:4px}
 
+#peerPanel header label{font:13px system-ui;color:#fff3ce}
+#peerPanel header select{background:#1c2842;color:#ffdb89;border:1px solid #92733e;border-radius:6px;padding:6px}
+#grTicketSeats{grid-template-columns:repeat(var(--seats,3),minmax(0,1fr))}
+#grTicketSeats button,html.phone-room #grTicketSeats button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 5px;text-align:left;padding:2px 6px;line-height:1.15}
+#grTicketSeats button>span{grid-row:2;grid-column:1}
+#grTicketSeats strong{grid-row:1;grid-column:2;justify-self:end}
+#grTicketSeats small{color:#d1dae9;font:12px/1.1 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;min-width:0}
+html.phone-room #grTicketSeats small{font-size:10px}
+#grTicketSeats button:hover{border-color:var(--seat)}
+#grTicketSeats:has(button:nth-child(5)) small{display:none}
+#grTicketSeats:has(button:nth-child(5)) button>span{grid-column:1/-1}
+@media(max-width:950px),(max-height:500px){
+ #grTicketSeats:has(button:nth-child(4)) small{display:none}
+ #grTicketSeats:has(button:nth-child(4)) button>span{grid-column:1/-1}
+ html.phone-room #grTicketSeats button{padding:2px 3px;gap:2px}
+}
+html[data-game=roulette] #table .ncell{box-sizing:border-box}
+html[data-game=roulette] #table .ncell .bet-badge{top:0;bottom:auto;font:800 10px/11px system-ui}
+html[data-game=race] #runners .runner{position:relative}
+
+#grTicketSeats:has(button:nth-child(4)) small{display:block;grid-column:1/-1;text-align:left;font-size:11px}
+#grTicketSeats:has(button:nth-child(4)) button>span{grid-column:1/-1}
+#grTicketSeats button>small{overflow:hidden;text-overflow:ellipsis}
+html[data-game=race] #runners .runner span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-game=race] #runners .runner{gap:4px}
+html[data-game=roulette] #table .ncell:has(.bet-badge){justify-content:flex-start;padding-inline-start:2px}
+
 </style>
 <script id="peersRuntime" type="text/plain">
 // Room ledger: tickets never debit the human wallet. Only point games need a wallet bridge.
@@ -3956,7 +3986,7 @@ function unpack(bets,mode){
  if(Array.isArray(bets))return bets.map(b=>({amt:b.amt,name:label(b.type)+(['straight','column','dozen'].includes(b.type)?b.n:'')}));
  return Object.keys(bets).filter(k=>bets[k]>0).map(k=>({amt:bets[k],name:label(k)}));
 }
-const colors=['#ffbd62','#65e9df','#ef9dff'];
+const colors=['#ffbd62','#65e9df','#ef9dff','#9fdaff','#c3f684','#ff9393'];
 let rail,markers,draft,previousSlip;
 function chip(value,caption=''){
  return '<span class="gr-wager">'+caption+'<i></i>'+value+'</span>';
@@ -3973,13 +4003,14 @@ function showTickets(round,results){
  if(!rail)return;
  const cells=new Map();
  rail.replaceChildren();
- for(let i=1;i<=3;i++){
+ rail.style.setProperty('--seats',count);
+ for(let i=1;i<=count;i++){
    const r=round?.rows[i],c=colors[i-1],el=rail.ownerDocument.createElement('button');
    el.type='button';el.style.setProperty('--seat',c);
    const name=el.ownerDocument.createElement('b'),target=el.ownerDocument.createElement('span'),amount=el.ownerDocument.createElement('strong');
    name.textContent=i+' '+(r?.name||window.GRNames?.ai?.()[i-1]||'散客'+i);
    target.textContent='等候下注';
-   if(r){
+   if(r?.ticket){
      const parts=unpack(r.ticket,round.mode);
      target.textContent=(r.follow?(r.follow===1?'跟你 ':'跟'+(r.follow-1)+'席 '):'')+parts.map(x=>x.name).join('/');
      amount.innerHTML=chip(fmt(r.stake));
@@ -3989,46 +4020,106 @@ function showTickets(round,results){
      }
      el.title=r.detail+' · '+(results?'净额 '+signed(results[i].net):'已封盘');
      const keys=round.mode==='race'?r.ticket.picks.map(j=>'[data-i="'+j+'"]'):Array.isArray(r.ticket)?r.ticket.map(b=>'[data-type="'+b.type+'"]'+(['straight','column','dozen'].includes(b.type)?'[data-n="'+b.n+'"]':'')):Object.keys(r.ticket).filter(k=>r.ticket[k]>0).map(k=>'[data-key="'+k+'"]');
-     for(const k of keys){if(!cells.has(k))cells.set(k,new Set());cells.get(k).add(c)}
+     keys.forEach((k,j)=>{if(!cells.has(k))cells.set(k,[]);cells.get(k).push({i,c,amt:parts[j]?.amt??r.stake})})
    }
-   el.append(name,target,amount);el.onclick=()=>btn.click();rail.append(el);
+   if(!r?.ticket)target.textContent=r?'观望':'等候下注';
+   const talk=el.ownerDocument.createElement('small');talk.textContent=results?(results[i].net>0?'收了！':results[i].net<0?'下把再来。':'这把没动。'):r?.speech||'';
+   el.append(name,target,amount,talk);el.dataset.seat=i;el.setAttribute('aria-label',[name.textContent,el.title||target.textContent,talk.textContent].join(' '));el.onclick=()=>btn.click();rail.append(el);
  }
- markers.textContent=results?'':Array.from(cells,([k,set])=>'html[data-game] body '+k+'{box-shadow:'+Array.from(set,(c,i)=>'inset 0 -'+(3+i*3)+'px 0 '+c).join(',')+'!important}').join('\n');
+ markers.textContent=Array.from(cells,([k,a])=>{
+   const total=fmt(a.reduce((sum,x)=>sum+x.amt,0));
+   const tag=a.length===1?(game==='roulette'&&k.includes('straight')?'':a[0].i+'·')+total:'合'+total;
+   const selector='html[data-game] body '+k;
+   const color=a.length===1?a[0].c:'#fff3af';
+   return selector+(game==='roulette'?'[data-type=straight]:not(#betZero){padding-bottom:10px!important;}':'{position:relative}')+selector+'::after{content:"'+tag+'"!important;position:'+(game==='race'?'static;order:1;flex:none;':'absolute;inset:auto auto 0 0!important;')+'display:block!important;transform:none!important;width:auto!important;height:auto!important;pointer-events:none!important;color:'+color+'!important;background:#071120!important;font:800 10px/12px system-ui!important;border:0!important;border-radius:4px!important;padding:0 2px!important;z-index:4;opacity:1!important}';
+ }).join('\n');
+}
+const countKey='gr_seats_'+game;
+let count=[1,2,3,4,5,6].includes(+localStorage.getItem(countKey))?+localStorage.getItem(countKey):3;
+let tableMode=game==='fishcrab'?'fish':game,quoteTicket,paused=false,timer,plans=[],picker;
+const fixed={mahjong:3,tractor:3,bigtwo:3,doudizhu:2};
+function names(){
+ const pool=game==='doudizhu'?window.GRNames?.doudizhu?.().slice(1):fixed[game]?window.GRNames?.seats?.().slice(1):window.GRNames?.ai?.();
+ return Array.from({length:fixed[game]||count},(_,i)=>pool?.[i]||'散客'+(i+1));
+}
+function decide(i,old){
+ const amt=pick([5,10,10,20,25,50,100]);
+ if(old?.ticket&&Math.random()<.23)return {speech:'这注撤了，先看看。'};
+ if(i&&Math.random()<.23){
+   const from=pick(plans.slice(0,i).filter(p=>p.ticket));
+   if(from)return {ticket:from.ticket,from:plans.indexOf(from)+1,speech:'跟一手！'};
+ }
+ let ticket;
+ if(tableMode==='race')ticket=quoteTicket(amt);
+ else if(tableMode==='roulette')ticket=[i===0||Math.random()<.67?{type:'straight',n:Math.floor(Math.random()*37),amt}:{type:pick(pools.roulette),amt}];
+ else{
+   const k=tableMode==='fish'?'fish:'+Math.floor(Math.random()*6):pick(pools[tableMode]);
+   ticket={[k]:amt};
+ }
+ return {ticket,speech:(old?.ticket?'换到':'看好')+unpack(ticket,tableMode)[0].name.split(' ×')[0]+'。'};
+}
+function row(name,ticket,source='',follow=0,speech=''){
+ const parts=ticket?unpack(ticket,tableMode):[];
+ return {name,ticket,follow,speech,detail:source+(parts.map(x=>x.name+' '+fmt(x.amt)).join(' / ')||'观望'),stake:money(parts.reduce((a,x)=>a+x.amt,0))};
+}
+function prepare(bets){
+ const rows=[row('你',bets?JSON.parse(JSON.stringify(bets)):null)];
+ const players=names();
+ for(let i=0;i<count;i++){
+   if(!plans[i])plans[i]=decide(i);
+   const p=plans[i];
+   // Only follow an earlier seat. Re-resolve its live ticket on every edit.
+   const lead=p.follow?0:p.from;
+   const other=rows[lead];
+   const linked=other?.ticket;
+   const ticket=linked||p.ticket;
+   if(p.from&&linked)p.ticket=linked;
+   if(other&&!linked){delete p.from;delete p.follow;p.speech=ticket?'这注我留着。':'先看看。'}
+   rows.push(row(players[i],ticket,linked?'跟投'+other.name+' · ':'',linked?lead+1:0,p.speech));
+ }
+ return {rows,mode:tableMode};
+}
+function refresh(bets){
+ current=draft=prepare(bets);showTickets(current);render();
+}
+function schedule(){
+ clearTimeout(timer);
+ if(!rail||paused||current&&!draft)return;
+ timer=setTimeout(()=>{
+   if(!rail?.isConnected||paused||current&&!draft)return;
+   if(!document.hidden&&(!panel?.open)&& (tableMode!=='race'||quoteTicket)){
+     const i=Math.floor(Math.random()*count);
+     const bets=draft?.rows[0].ticket;
+     if(draft)plans[i]=bets&&Math.random()<.23?{follow:true,speech:'这手跟你。'}:decide(i,plans[i]);
+     refresh(bets);
+   }
+   schedule();
+ },3200+Math.random()*2900);
+}
+function resetRace(){
+ paused=true;clearTimeout(timer);plans=[];quoteTicket=null;previousSlip=null;
+ current=draft=null;showTickets();render();
 }
 function preview(bets,mode=game,raceOption){
- if(!rail||current&&!draft)return;
- if(!bets){previousSlip=null;if(draft){draft=current=null;showTickets();render()}return}
+ if(current&&!draft)return;
+ if(mode!==tableMode){plans=[];draft=current=null;previousSlip=null}
+ tableMode=mode;quoteTicket=raceOption;
+ if(!rail)return;
+ if(mode==='race'&&!raceOption)return;
+ paused=false;
  const signature=JSON.stringify([mode,bets]);
- if(signature===previousSlip||draft?.signature===signature)return;
+ if(signature===previousSlip||draft&&JSON.stringify([mode,draft.rows[0].ticket])===signature)return;
  previousSlip=null;
- const previous=draft?.mode===mode?draft:null;
- draft=null;
- draft=open(bets,mode,raceOption,previous);
- draft.signature=signature;
- render();
+ if(bets&&!draft?.rows[0].ticket&&Math.random()<.4)plans[Math.floor(Math.random()*count)]={follow:true,speech:'这手跟你。'};
+ if(!bets)plans.forEach((p,i)=>{if(p?.follow)plans[i]={speech:'撤了，先看看。'}});
+ refresh(bets);schedule();
 }
-function open(bets,mode=game,raceOption,previous){
- if(draft?.signature===JSON.stringify([mode,bets])){draft=null;render();return current}
- draft=null;
- const names=previous?previous.rows.slice(1).map(x=>x.name):[...new Set(window.GRNames?.ai?.()||[])];
- const round={rows:[],mode};
- const choices=mode==='fish'?fish.map((_,i)=>'fish:'+i):pools[mode];
- for(let i=0;i<4;i++){
-   let ticket,source='';
-   if(i===0)ticket=JSON.parse(JSON.stringify(bets));
-   else if(previous&&!previous.rows[i].follow)ticket=previous.rows[i].ticket;
-   else if(previous||Math.random()<.36){
-     const other=previous?round.rows[previous.rows[i].follow-1]:pick(round.rows);
-     ticket=JSON.parse(JSON.stringify(other.ticket));source='跟投'+other.name+' · ';
-   }else{
-     const amt=pick([5,10,10,20,25,50,100]);
-     if(mode==='race')ticket=raceOption(amt);
-     else{const k=pick(choices);ticket=mode==='roulette'?[{type:k,amt}]:{[k]:amt}}
-   }
-   const parts=unpack(ticket,mode);
-   round.rows.push({name:i?(names[i-1]||'散客'+i):'你',ticket,follow:source?1+round.rows.findIndex(x=>source==='跟投'+x.name+' · '):0,detail:source+parts.map(x=>x.name+' '+fmt(x.amt)).join(' / '),stake:money(parts.reduce((a,x)=>a+x.amt,0))});
- }
- current=round;showTickets(round);render();return round;
+function open(bets,mode=game,raceOption){
+ clearTimeout(timer);
+ if(tableMode!==mode)plans=[];
+ tableMode=mode;quoteTicket=raceOption;
+ current=prepare(bets);draft=null;
+ showTickets(current);render();return current;
 }
 function book(rows,house,note=''){
  if(rows.some(x=>!Number.isFinite(x.net)))return;
@@ -4047,12 +4138,13 @@ function book(rows,house,note=''){
 function close(round,net,settle,free=false){
  if(!round||current!==round)return;
  const rows=round.rows.map(({ticket,name,detail,stake},i)=>{
-   const delta=i?settle(ticket):net;
+   const delta=i?(ticket?settle(ticket):0):net;
    return {name,detail,stake,net:money(delta)};
  });
  previousSlip=JSON.stringify([round.mode,round.rows[0].ticket]);
  showTickets(round,rows);
  book(rows,true,free?'免注局 · 你的本金由庄家承担':'');
+ plans=[];if(game!=='race')schedule();else{paused=true;render()}
 }
 // Native tables have already moved the chips. This path records only.
 function native(names,nets,details=[],house=false){
@@ -4078,11 +4170,15 @@ function render(){
  if(!btn||!panel)return;
  const last=history[0];
  btn.textContent=current?(draft?'同桌 · 下注中':'同桌 · 已封盘'):last?'同桌 '+signed(last.rows[0].net):'同桌明细';
+ if(rail||fixed[game])btn.textContent='同桌 '+(rail?count:fixed[game])+' AI'+(current&&!draft?' · 封盘':'');
+ if(picker)picker.disabled=!!current&&!draft||paused;
  btn.setAttribute('aria-label','查看同桌账单');btn.title=rule;btn.dataset.trend=current||!last?'':last.rows[0].net>0?'up':last.rows[0].net<0?'down':'';
  if(!panel.open)return;
  const list=panel.querySelector('main');list.replaceChildren();
  const node=(p,t,str,cls='')=>{const e=parent.document.createElement(t);e.className=cls;e.textContent=str;p.appendChild(e);return e};
- node(list,'p',rule);
+ node(list,'p',game==='mahjong'?'按开局时锁定的每分筹码结算':rule);
+ if(rail)node(list,'p','格内显示席号·金额，轮盘数字格按席位颜色显示金额，多席同押显示合计。点击座位可查完整注单。');
+ if(fixed[game])node(list,'p','按规则固定 '+(1+fixed[game])+' 人，含你和 '+fixed[game]+' 位对手。');
  if(current||last){const line=node(list,'div','','captions');node(line,'b','座位');node(line,'b','注单 / 结算依据');node(line,'b',current?'下注额':'净输赢')}
  if(!current&&!last)node(list,'p','开局后在这里查看注单和各座输赢。');
  for(const [i,r] of (current?[current,...history]:history).entries()){
@@ -4090,7 +4186,7 @@ function render(){
    node(box,'summary',r===current?'本局注单 · 等待开奖':r.at+'　你 '+signed(r.rows[0].net));
    for(const row of r.rows){
      const line=node(box,'div','');
-     node(line,'b',row.name);node(line,'span',row.detail);
+     node(line,'b',row.name);node(line,'span',row.detail+(row.speech?' · '+row.speech:''));
      node(line,'strong',r===current?fmt(row.stake):signed(row.net),row.net>0?'up':row.net<0?'down':'');
    }
    if(r.note)node(box,'p',r.note);
@@ -4112,12 +4208,26 @@ function mount(){
  btn=d.createElement('button');btn.id='peerButton';btn.className='room-switch';bar.insertBefore(btn,bar.querySelector('.room-tools'));
  panel=d.createElement('dialog');panel.id='peerPanel';panel.innerHTML='<header>同桌账单<button aria-label="关闭">×</button></header><main></main>';
  d.body.appendChild(panel);panel.querySelector('button').onclick=()=>panel.close();
+ if(rail){
+   const label=d.createElement('label');label.textContent='AI 人数 ';
+   picker=d.createElement('select');picker.setAttribute('aria-label','同桌 AI 人数');
+   for(let i=1;i<=6;i++){const o=d.createElement('option');o.value=i;o.textContent=i+' 位';picker.append(o)}
+   picker.value=count;label.append(picker);panel.querySelector('header').insertBefore(label,panel.querySelector('button'));
+   picker.onchange=()=>{
+     if(current&&!draft||paused)return;
+     count=+picker.value;localStorage.setItem(countKey,count);plans.length=Math.min(plans.length,count);
+     window.dispatchEvent(new Event('gr-seats'));
+     refresh(draft?.rows[0].ticket);schedule();
+   };
+   if(game!=='race'||quoteTicket){paused=false;refresh(null);schedule()}else paused=true;
+ }
  btn.onclick=()=>{panel.showModal();render();panel.scrollTop=0};
  panel.onclick=e=>{if(e.target===panel)panel.close()};
- window.addEventListener('pagehide',()=>{rail?.remove();btn.remove();panel.remove()},{once:true});
+ window.addEventListener('pagehide',()=>{clearTimeout(timer);rail?.remove();btn.remove();panel.remove()},{once:true});
  render();
 }
-window.GRPeers={open,preview,seat,chip,close,native,points,getState:()=>({current,history})};
+function speak(name,text){const i=names().indexOf(name);if(i<0)return;if(!rail){const head=document.querySelector('#zone'+(i+1)+' .phead,#seat'+(i+1)+' .phead,#seat'+(i+1)+' .seat-info');if(head){head.title=text;head.animate?.([{filter:'brightness(1.65)'},{filter:'none'}],{duration:850})}return;}const msg=rail.children[i]?.querySelector('small');if(msg){msg.textContent=text;msg.title=text}}
+window.GRPeers={speak,open,preview,resetRace,names,seat,chip,close,native,points,getState:()=>({current,history})};
 document.addEventListener('DOMContentLoaded',mount,{once:true});
 })();
 
@@ -4947,7 +5057,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    if(!fw||!fh)return;
    // Reserve vertical room for the top bar, betting area and action buttons.
    const game=frame.dataset.game;
-   const __tiny=short<=340;const minHeight=__tiny?(({holdem:520,dahuashu:540,niuniu:520,sangong:520,zhajinhua:520,blackjack:520,race:420,slots:380,fruit:380,dice:380})[game]||380):(({doudizhu:420,mahjong:420,holdem:550,tractor:420,bigtwo:420,blackjack:550,niuniu:550,sangong:550,zhajinhua:550,dahuashu:550,dice:420,roulette:420,fruit:420,slots:500,race:420})[game]||420);const designW=__tiny?(({blackjack:940,race:920,slots:860,fruit:860,dice:880,fishcrab:840})[game]||800):1040;
+   const __tiny=short<=340;const minHeight=__tiny?(({holdem:520,dahuashu:540,niuniu:520,sangong:520,zhajinhua:520,blackjack:520,race:420,slots:380,fruit:380,dice:500,roulette:460})[game]||380):(({doudizhu:420,mahjong:420,holdem:550,tractor:420,bigtwo:420,blackjack:550,niuniu:550,sangong:550,zhajinhua:550,dahuashu:550,dice:530,roulette:480,fruit:420,slots:500,race:420})[game]||420);const designW=__tiny?(({blackjack:940,race:920,slots:860,fruit:860,dice:880,fishcrab:840})[game]||800):1040;
    const scale=Math.min(fw/designW,fh/minHeight),factor=room.classList.contains('zoomed')?1.45:1;
    const width=Math.round(fw/scale),height=Math.round(fh/scale);
    frame.style.cssText='width:'+width+'px;height:'+height+'px;transform:scale('+(scale*factor)+')';
@@ -5551,7 +5661,7 @@ html.phone-room #roomView.bar-more .room-tools > #roomSwitch,html.phone-room #ro
     </a>
   </main>
 
-  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.3.1</footer>
+  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.4.0</footer>
 </div>
 
 <!-- 房间：内嵌游戏 -->
@@ -5709,7 +5819,7 @@ function ensureSource(key){
   if (SOURCES[key]) return Promise.resolve();
   if (!__srcJobs[key]) {
     const name = 'src/' + key.replace(/[^a-z0-9]/gi, '_') + '.txt';
-    __srcJobs[key] = fetch(name + "?v=1.3.1").then(r => { if (!r.ok) throw new Error(name + " " + r.status); return r.text(); }).then(t => { SOURCES[key] = t; });
+    __srcJobs[key] = fetch(name + "?v=1.4.0").then(r => { if (!r.ok) throw new Error(name + " " + r.status); return r.text(); }).then(t => { SOURCES[key] = t; });
   }
   return __srcJobs[key];
 }

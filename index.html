@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="neon">
 <head>
-<meta name="game-version" content="1.3.0">
+<meta name="game-version" content="1.3.1">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store,no-cache,must-revalidate">
@@ -3899,6 +3899,31 @@ document.addEventListener('click',e=>{
 html.phone-room.upright #peerPanel{transform:rotate(90deg);width:min(480px,90vh);max-width:90vh;max-height:92vw;position:fixed;inset:-100vmax}
 html.phone-room #peerPanel details div{padding:6px 0}
 
+.gr-stake,.gr-wager{display:inline-flex;align-items:center;flex:none;vertical-align:middle}
+.gr-wager{gap:3px;white-space:nowrap;font:700 12px/1.25 system-ui;font-variant-numeric:tabular-nums;color:#ffe4a0!important;background:#201810;border:1px solid #96733b;padding:1px 4px;border-radius:12px}
+.gr-wager i{box-sizing:border-box;width:12px;height:12px;border-radius:50%;border:2px dashed #fff2be;background:radial-gradient(circle,#ffe59e 30%,#c77a14 36%);box-shadow:0 1px #ae5d11,0 2px #673918;flex:none}
+@media(prefers-reduced-motion:no-preference){.gr-wager i{animation:stakeDrop .28s ease-out}}
+@keyframes stakeDrop{from{transform:translateY(-5px) rotate(-120deg);opacity:.2}to{transform:none}}
+#grTicketSeats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:#090e18;padding:3px 1%;flex:none}
+#grTicketSeats button{display:flex;align-items:center;justify-content:center;gap:9px;background:linear-gradient(110deg,#243047,#131926);color:#fff;border:1px solid #43516d;border-left:3px solid var(--seat);border-radius:7px;padding:3px 6px;min-width:0;font:14px/1.3 system-ui;cursor:pointer}
+#grTicketSeats b,#grTicketSeats button>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--seat)}
+#grTicketSeats b{color:#edf4ff}
+#grTicketSeats strong{display:flex;align-items:center;gap:4px;flex:none}
+#grTicketSeats em{font-style:normal;font-variant-numeric:tabular-nums}
+html.phone-room #grTicketSeats{padding:1px 3px;gap:3px}
+html.phone-room #grTicketSeats button{padding:2px;gap:4px;font-size:11px}
+html.phone-room #grTicketSeats .gr-wager{font-size:11px;padding:0 3px}
+html.phone-room #grTicketSeats b{flex-shrink:2}
+html[data-game] .phead .gr-stake{margin-inline:3px}
+html[data-game] .phead:has(.gr-stake)>span:first-child{min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+html[data-game=doudizhu] .seat-info .gr-stake{margin-left:4px}
+html[data-game=doudizhu] .seat-info .seat-name{display:inline-block}
+
+html.touch-phone[data-game=holdem] #table #heFelt{top:78px!important}
+html.touch-phone:is([data-game=dahuashu],[data-game=niuniu],[data-game=sangong],[data-game=zhajinhua]) #table .stage{top:84px!important}
+html.touch-phone[data-game=blackjack] #table .bj-guest .phead>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+html.touch-phone[data-game=blackjack] #table .bj-guest .phead{max-width:100%;gap:4px}
+
 </style>
 <script id="peersRuntime" type="text/plain">
 // Room ledger: tickets never debit the human wallet. Only point games need a wallet bridge.
@@ -3928,18 +3953,72 @@ function label(k){
 }
 function unpack(bets,mode){
  if(mode==='race')return [{amt:bets.stake,name:labels[bets.type]+' '+bets.picks.map(i=>i+1).join('·')+'号 ×'+bets.odds}];
- if(Array.isArray(bets))return bets.map(b=>({amt:b.amt,name:label(b.type)+(b.n==null?'':b.n)}));
+ if(Array.isArray(bets))return bets.map(b=>({amt:b.amt,name:label(b.type)+(['straight','column','dozen'].includes(b.type)?b.n:'')}));
  return Object.keys(bets).filter(k=>bets[k]>0).map(k=>({amt:bets[k],name:label(k)}));
 }
-function open(bets,mode=game,raceOption){
- const names=[...new Set(window.GRNames?.ai?.()||[])];
+const colors=['#ffbd62','#65e9df','#ef9dff'];
+let rail,markers,draft,previousSlip;
+function chip(value,caption=''){
+ return '<span class="gr-wager">'+caption+'<i></i>'+value+'</span>';
+}
+function seat(anchor,amount,caption){
+ if(!anchor)return;
+ let slot=anchor.parentNode.querySelector('.gr-stake');
+ if(!slot){slot=document.createElement('span');slot.className='gr-stake';anchor.after(slot)}
+ const key=caption+amount;
+ if(slot.dataset.key===key)return;
+ slot.dataset.key=key;slot.innerHTML=chip(amount,caption);
+}
+function showTickets(round,results){
+ if(!rail)return;
+ const cells=new Map();
+ rail.replaceChildren();
+ for(let i=1;i<=3;i++){
+   const r=round?.rows[i],c=colors[i-1],el=rail.ownerDocument.createElement('button');
+   el.type='button';el.style.setProperty('--seat',c);
+   const name=el.ownerDocument.createElement('b'),target=el.ownerDocument.createElement('span'),amount=el.ownerDocument.createElement('strong');
+   name.textContent=i+' '+(r?.name||window.GRNames?.ai?.()[i-1]||'散客'+i);
+   target.textContent='等候下注';
+   if(r){
+     const parts=unpack(r.ticket,round.mode);
+     target.textContent=(r.follow?(r.follow===1?'跟你 ':'跟'+(r.follow-1)+'席 '):'')+parts.map(x=>x.name).join('/');
+     amount.innerHTML=chip(fmt(r.stake));
+     if(results){
+       const net=results[i].net;
+       const gain=el.ownerDocument.createElement('em');gain.textContent=signed(net);gain.style.color=net<0?'#ff9e91':'#83ffca';amount.append(gain);
+     }
+     el.title=r.detail+' · '+(results?'净额 '+signed(results[i].net):'已封盘');
+     const keys=round.mode==='race'?r.ticket.picks.map(j=>'[data-i="'+j+'"]'):Array.isArray(r.ticket)?r.ticket.map(b=>'[data-type="'+b.type+'"]'+(['straight','column','dozen'].includes(b.type)?'[data-n="'+b.n+'"]':'')):Object.keys(r.ticket).filter(k=>r.ticket[k]>0).map(k=>'[data-key="'+k+'"]');
+     for(const k of keys){if(!cells.has(k))cells.set(k,new Set());cells.get(k).add(c)}
+   }
+   el.append(name,target,amount);el.onclick=()=>btn.click();rail.append(el);
+ }
+ markers.textContent=results?'':Array.from(cells,([k,set])=>'html[data-game] body '+k+'{box-shadow:'+Array.from(set,(c,i)=>'inset 0 -'+(3+i*3)+'px 0 '+c).join(',')+'!important}').join('\n');
+}
+function preview(bets,mode=game,raceOption){
+ if(!rail||current&&!draft)return;
+ if(!bets){previousSlip=null;if(draft){draft=current=null;showTickets();render()}return}
+ const signature=JSON.stringify([mode,bets]);
+ if(signature===previousSlip||draft?.signature===signature)return;
+ previousSlip=null;
+ const previous=draft?.mode===mode?draft:null;
+ draft=null;
+ draft=open(bets,mode,raceOption,previous);
+ draft.signature=signature;
+ render();
+}
+function open(bets,mode=game,raceOption,previous){
+ if(draft?.signature===JSON.stringify([mode,bets])){draft=null;render();return current}
+ draft=null;
+ const names=previous?previous.rows.slice(1).map(x=>x.name):[...new Set(window.GRNames?.ai?.()||[])];
  const round={rows:[],mode};
  const choices=mode==='fish'?fish.map((_,i)=>'fish:'+i):pools[mode];
  for(let i=0;i<4;i++){
    let ticket,source='';
    if(i===0)ticket=JSON.parse(JSON.stringify(bets));
-   else if(Math.random()<.36){
-     const other=pick(round.rows);
+   else if(previous&&!previous.rows[i].follow)ticket=previous.rows[i].ticket;
+   else if(previous||Math.random()<.36){
+     const other=previous?round.rows[previous.rows[i].follow-1]:pick(round.rows);
      ticket=JSON.parse(JSON.stringify(other.ticket));source='跟投'+other.name+' · ';
    }else{
      const amt=pick([5,10,10,20,25,50,100]);
@@ -3947,9 +4026,9 @@ function open(bets,mode=game,raceOption){
      else{const k=pick(choices);ticket=mode==='roulette'?[{type:k,amt}]:{[k]:amt}}
    }
    const parts=unpack(ticket,mode);
-   round.rows.push({name:i?(names[i-1]||'散客'+i):'你',ticket,detail:source+parts.map(x=>x.name+' '+fmt(x.amt)).join(' / '),stake:money(parts.reduce((a,x)=>a+x.amt,0))});
+   round.rows.push({name:i?(names[i-1]||'散客'+i):'你',ticket,follow:source?1+round.rows.findIndex(x=>source==='跟投'+x.name+' · '):0,detail:source+parts.map(x=>x.name+' '+fmt(x.amt)).join(' / '),stake:money(parts.reduce((a,x)=>a+x.amt,0))});
  }
- current=round;render();return round;
+ current=round;showTickets(round);render();return round;
 }
 function book(rows,house,note=''){
  if(rows.some(x=>!Number.isFinite(x.net)))return;
@@ -3971,6 +4050,8 @@ function close(round,net,settle,free=false){
    const delta=i?settle(ticket):net;
    return {name,detail,stake,net:money(delta)};
  });
+ previousSlip=JSON.stringify([round.mode,round.rows[0].ticket]);
+ showTickets(round,rows);
  book(rows,true,free?'免注局 · 你的本金由庄家承担':'');
 }
 // Native tables have already moved the chips. This path records only.
@@ -3996,7 +4077,7 @@ function points(names,deltas,details=[]){
 function render(){
  if(!btn||!panel)return;
  const last=history[0];
- btn.textContent=current?'同桌 · 已封盘':last?'同桌 '+signed(last.rows[0].net):'同桌明细';
+ btn.textContent=current?(draft?'同桌 · 下注中':'同桌 · 已封盘'):last?'同桌 '+signed(last.rows[0].net):'同桌明细';
  btn.setAttribute('aria-label','查看同桌账单');btn.title=rule;btn.dataset.trend=current||!last?'':last.rows[0].net>0?'up':last.rows[0].net<0?'down':'';
  if(!panel.open)return;
  const list=panel.querySelector('main');list.replaceChildren();
@@ -4019,19 +4100,24 @@ function mount(){
  const d=parent.document,bar=d.querySelector('#roomView .room-bar');
  if(!bar||!window.frameElement)return;
  d.getElementById('peerButton')?.remove();d.getElementById('peerPanel')?.remove();
+ d.getElementById('grTicketSeats')?.remove();
  if(solo)return;
  if(!d.getElementById('peerLedgerCSS')){
    const sheet=d.createElement('style');sheet.id='peerLedgerCSS';sheet.textContent=d.getElementById('peerCss').textContent;d.head.appendChild(sheet);
+ }
+ if(pools[game]||game==='race'||game==='fishcrab'){
+   markers=document.createElement('style');document.head.appendChild(markers);
+   rail=d.createElement('div');rail.id='grTicketSeats';bar.after(rail);showTickets();
  }
  btn=d.createElement('button');btn.id='peerButton';btn.className='room-switch';bar.insertBefore(btn,bar.querySelector('.room-tools'));
  panel=d.createElement('dialog');panel.id='peerPanel';panel.innerHTML='<header>同桌账单<button aria-label="关闭">×</button></header><main></main>';
  d.body.appendChild(panel);panel.querySelector('button').onclick=()=>panel.close();
  btn.onclick=()=>{panel.showModal();render();panel.scrollTop=0};
  panel.onclick=e=>{if(e.target===panel)panel.close()};
- window.addEventListener('pagehide',()=>{btn.remove();panel.remove()},{once:true});
+ window.addEventListener('pagehide',()=>{rail?.remove();btn.remove();panel.remove()},{once:true});
  render();
 }
-window.GRPeers={open,close,native,points,getState:()=>({current,history})};
+window.GRPeers={open,preview,seat,chip,close,native,points,getState:()=>({current,history})};
 document.addEventListener('DOMContentLoaded',mount,{once:true});
 })();
 
@@ -4861,7 +4947,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    if(!fw||!fh)return;
    // Reserve vertical room for the top bar, betting area and action buttons.
    const game=frame.dataset.game;
-   const __tiny=short<=340;const minHeight=__tiny?(({blackjack:380,race:420,slots:380,fruit:380,dice:380})[game]||380):(({doudizhu:420,mahjong:420,holdem:420,tractor:420,bigtwo:420,blackjack:420,niuniu:420,sangong:420,zhajinhua:420,dahuashu:420,dice:420,roulette:420,fruit:420,slots:500,race:420})[game]||420);const designW=__tiny?(({blackjack:940,race:920,slots:860,fruit:860,dice:880,fishcrab:840})[game]||800):1040;
+   const __tiny=short<=340;const minHeight=__tiny?(({holdem:520,dahuashu:540,niuniu:520,sangong:520,zhajinhua:520,blackjack:520,race:420,slots:380,fruit:380,dice:380})[game]||380):(({doudizhu:420,mahjong:420,holdem:550,tractor:420,bigtwo:420,blackjack:550,niuniu:550,sangong:550,zhajinhua:550,dahuashu:550,dice:420,roulette:420,fruit:420,slots:500,race:420})[game]||420);const designW=__tiny?(({blackjack:940,race:920,slots:860,fruit:860,dice:880,fishcrab:840})[game]||800):1040;
    const scale=Math.min(fw/designW,fh/minHeight),factor=room.classList.contains('zoomed')?1.45:1;
    const width=Math.round(fw/scale),height=Math.round(fh/scale);
    frame.style.cssText='width:'+width+'px;height:'+height+'px;transform:scale('+(scale*factor)+')';
@@ -5465,7 +5551,7 @@ html.phone-room #roomView.bar-more .room-tools > #roomSwitch,html.phone-room #ro
     </a>
   </main>
 
-  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.3.0</footer>
+  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.3.1</footer>
 </div>
 
 <!-- 房间：内嵌游戏 -->
@@ -5623,7 +5709,7 @@ function ensureSource(key){
   if (SOURCES[key]) return Promise.resolve();
   if (!__srcJobs[key]) {
     const name = 'src/' + key.replace(/[^a-z0-9]/gi, '_') + '.txt';
-    __srcJobs[key] = fetch(name + "?v=1.3.0").then(r => { if (!r.ok) throw new Error(name + " " + r.status); return r.text(); }).then(t => { SOURCES[key] = t; });
+    __srcJobs[key] = fetch(name + "?v=1.3.1").then(r => { if (!r.ok) throw new Error(name + " " + r.status); return r.text(); }).then(t => { SOURCES[key] = t; });
   }
   return __srcJobs[key];
 }

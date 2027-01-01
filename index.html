@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="neon">
 <head>
-<meta name="game-version" content="1.5.0">
+<meta name="game-version" content="1.6.0">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store,no-cache,must-revalidate">
@@ -4295,7 +4295,7 @@ function mount(){
  render();
 }
 function speak(name,text){const i=names().indexOf(name);if(i<0)return;if(!rail){const head=document.querySelector('#zone'+(i+1)+' .phead,#seat'+(i+1)+' .phead,#seat'+(i+1)+' .seat-info');if(head){head.title=text;head.animate?.([{filter:'brightness(1.65)'},{filter:'none'}],{duration:850})}return;}const msg=rail.children[i]?.querySelector('small');if(msg){msg.textContent=text;msg.title=text}}
-window.GRPeers={reserve,match,book,speak,open,preview,resetRace,names,seat,chip,close,native,points,getState:()=>({current,history})};
+window.GRPeers={mahjongSize(n){if(game==="mahjong"){fixed.mahjong=n-1;render()}},reserve,match,book,speak,open,preview,resetRace,names,seat,chip,close,native,points,getState:()=>({current,history})};
 document.addEventListener('DOMContentLoaded',mount,{once:true});
 })();
 
@@ -5304,8 +5304,8 @@ html.phone-room #roomView.bar-more .room-tools > #roomSwitch,html.phone-room #ro
         <span class="last-tag">上次在玩</span>
       </div>
       <div class="g-body">
-        <div class="g-title"><h2>广东麻将</h2><span>惠州庄 · 红中 · 川麻</span></div>
-        <p class="g-desc">惠州庄补花买马、红中癞子扎鸟、成都血战到底、四川血流成河。可设每分筹码。</p>
+        <div class="g-title"><h2>麻将馆</h2><span>25 种玩法 · 自选牌桌</span></div>
+        <p class="g-desc">惠州庄、川麻、卡五星、台湾十六张等 25 种玩法。可按地区选桌，设置每分筹码。</p>
         <div class="g-foot"><span class="rec empty" id="rec-mahjong">还没开过桌</span><span class="enter">进入牌桌 <i>→</i></span></div>
       </div>
     </a>
@@ -5729,7 +5729,7 @@ html.phone-room #roomView.bar-more .room-tools > #roomSwitch,html.phone-room #ro
     </a>
   </main>
 
-  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.5.0</footer>
+  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.6.0</footer>
 </div>
 
 <!-- 房间：内嵌游戏 -->
@@ -5859,7 +5859,7 @@ globalTier.onchange=()=>{
 window.addEventListener('storage',e=>{if(e.key==='gr_diff_v1'||e.key===null){window.GRLevel=createDifficulty(localStorage);globalTier.value=GRLevel.current();if(window.GRDifficultyFX&&GRDifficultyFX.sync)GRDifficultyFX.sync();}});
 const GAMES = {
   doudizhu: { name: '斗地主', en: 'Dou Dizhu · 完整版', file: 'doudizhu.html' },
-  mahjong: { name: '广东麻将', en: '惠州庄 · 红中 · 川麻', file: 'mahjong.html' },
+  mahjong: { name: '麻将馆', en: '25 种玩法 · 自选牌桌', file: 'mahjong.html' },
   blackjack: { name: '21点', en: 'Blackjack · 标准赌场局', file: 'blackjack.html' },
   bigtwo: { name: '锄大地', en: 'Big Two · 耕大地', file: 'bigtwo.html' },
   tractor: { name: '拖拉机', en: 'Tractor · 升级双升', file: 'tractor.html' },
@@ -5887,7 +5887,7 @@ function ensureSource(key){
   if (SOURCES[key]) return Promise.resolve();
   if (!__srcJobs[key]) {
     const name = 'src/' + key.replace(/[^a-z0-9]/gi, '_') + '.txt';
-    __srcJobs[key] = fetch(name + "?v=1.5.0").then(r => { if (!r.ok) throw new Error(name + " " + r.status); return r.text(); }).then(t => { SOURCES[key] = t; });
+    __srcJobs[key] = fetch(name + "?v=1.6.0").then(r => { if (!r.ok) throw new Error(name + " " + r.status); return r.text(); }).then(t => { SOURCES[key] = t; });
   }
   return __srcJobs[key];
 }

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="neon">
 <head>
-<meta name="game-version" content="1.6.0">
+<meta name="game-version" content="1.6.1">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Cache-Control" content="no-store,no-cache,must-revalidate">
@@ -4048,11 +4048,12 @@ function showTickets(round,results){
    el.append(name,target,amount,talk);el.dataset.seat=i;el.setAttribute('aria-label',[name.textContent,el.title||target.textContent,talk.textContent].join(' '));el.onclick=()=>btn.click();rail.append(el);
  }
  markers.textContent=Array.from(cells,([k,a])=>{
-   const total=fmt(a.reduce((sum,x)=>sum+x.amt,0));
-   const tag=a.length===1?(game==='roulette'&&k.includes('straight')?'':a[0].i+'·')+total:'合'+total;
+   const sum=a.reduce((sum,x)=>sum+x.amt,0);
+   const total=window.GRStake?shortStake(sum):fmt(sum);
+   const tag=a.length===1?(game==='roulette'&&(k.includes('straight')||k.includes('column'))?'':a[0].i+'·')+total:(game==='roulette'?'':'合')+total;
    const selector='html[data-game] body '+k;
    const color=a.length===1?a[0].c:'#fff3af';
-   return selector+(game==='roulette'?'[data-type=straight]:not(#betZero){padding-bottom:10px!important;}':'{position:relative}')+selector+'::after{content:"'+tag+'"!important;position:'+(game==='race'?'static;order:1;flex:none;':'absolute;inset:auto auto 0 0!important;')+'display:block!important;transform:none!important;width:auto!important;height:auto!important;pointer-events:none!important;color:'+color+'!important;background:#071120!important;font:800 10px/12px system-ui!important;border:0!important;border-radius:4px!important;padding:0 2px!important;z-index:4;opacity:1!important}';
+   return selector+'{position:relative}'+selector+'::after{content:"'+tag+'"!important;position:'+(game==='race'?'static;order:1;flex:none;':'absolute;inset:auto auto 0 0!important;')+'display:block!important;transform:none!important;width:auto!important;height:auto!important;pointer-events:none!important;color:'+color+'!important;background:#071120!important;box-sizing:border-box;max-width:100%;overflow:hidden;white-space:nowrap;font:800 10px/11px system-ui!important;border:0!important;border-radius:4px!important;padding:0 2px!important;z-index:4;opacity:1!important}';
  }).join('\n');
 }
 const countKey='gr_seats_'+game;
@@ -5729,7 +5730,7 @@ html.phone-room #roomView.bar-more .room-tools > #roomSwitch,html.phone-room #ro
     </a>
   </main>
 
-  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.6.0</footer>
+  <footer class="lobby-foot">18 款游戏　✦　共享总筹码　✦　离线可玩　·　v1.6.1</footer>
 </div>
 
 <!-- 房间：内嵌游戏 -->
@@ -5887,7 +5888,7 @@ function ensureSource(key){
   if (SOURCES[key]) return Promise.resolve();
   if (!__srcJobs[key]) {
     const name = 'src/' + key.replace(/[^a-z0-9]/gi, '_') + '.txt';
-    __srcJobs[key] = fetch(name + "?v=1.6.0").then(r => { if (!r.ok) throw new Error(name + " " + r.status); return r.text(); }).then(t => { SOURCES[key] = t; });
+    __srcJobs[key] = fetch(name + "?v=1.6.1").then(r => { if (!r.ok) throw new Error(name + " " + r.status); return r.text(); }).then(t => { SOURCES[key] = t; });
   }
   return __srcJobs[key];
 }
